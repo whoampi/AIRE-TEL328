@@ -111,6 +111,12 @@ class MainWindow(QMainWindow):
         if os.path.exists("calibracion.json"):
             self.calibrator.load_from_file("calibracion.json")
 
+        # Variables para sincronización y medición de FPS real de la UI
+        self._last_processed_frame_id: int = -1
+        self._processed_frames: int = 0
+        self._fps_calc_time: float = time.time()
+        self.pipeline_fps: float = 0.0
+
         # 3. Construir Interfaz
         self._setup_ui()
         self._apply_styles()
@@ -358,7 +364,7 @@ class MainWindow(QMainWindow):
         if enable:
             if self.camera.start():
                 self.btn_camera.setText("Pausar cámara")
-                self.timer.start(30)
+                self.timer.start(15)
             else:
                 QMessageBox.warning(self, "Cámara no disponible", "No se pudo iniciar la cámara web seleccionada.")
         else:
@@ -459,11 +465,12 @@ class MainWindow(QMainWindow):
 
     def _process_frame(self):
         """Pipeline frame-a-frame en tiempo real."""
-        start_t = time.perf_counter()
-
-        ret, frame_bgr, frame_rgb = self.camera.read()
-        if not ret or frame_bgr is None or frame_rgb is None:
+        ret, frame_bgr, frame_rgb, frame_id = self.camera.read_latest(self._last_processed_frame_id)
+        if not ret or frame_bgr is None or frame_rgb is None or frame_id == self._last_processed_frame_id:
             return
+
+        self._last_processed_frame_id = frame_id
+        start_t = time.perf_counter()
 
         h, w, _ = frame_bgr.shape
         self.video_view.set_native_resolution(w, h)
@@ -490,8 +497,16 @@ class MainWindow(QMainWindow):
 
         # 5. Métricas de rendimiento en vivo
         elapsed_ms = (time.perf_counter() - start_t) * 1000.0
-        fps = self.camera.get_fps()
-        self.lbl_fps.setText(f"FPS: {fps:.1f}")
+        self._processed_frames += 1
+        now = time.time()
+        elapsed_fps_time = now - self._fps_calc_time
+        if elapsed_fps_time >= 1.0:
+            self.pipeline_fps = self._processed_frames / elapsed_fps_time
+            self._processed_frames = 0
+            self._fps_calc_time = now
+
+        fps_val = self.pipeline_fps if self.pipeline_fps > 0 else self.camera.get_fps()
+        self.lbl_fps.setText(f"FPS: {fps_val:.1f}")
         self.lbl_latency.setText(f"Latencia: {elapsed_ms:.1f} ms")
 
     def _draw_calibration_overlay(self, frame: np.ndarray):
