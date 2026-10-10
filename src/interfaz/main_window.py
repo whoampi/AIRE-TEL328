@@ -10,6 +10,7 @@ import sys
 import time
 from typing import Optional, Tuple
 import cv2
+import mediapipe as mp
 import numpy as np
 
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QPoint

@@ -3,6 +3,11 @@ Punto de Entrada Principal de AIRE:
 Apuntado e Interacción en Realidad Expandida (TEL328 - PDI)
 """
 
+# IMPORTANTE: En Windows, OpenCV y MediaPipe deben inicializarse antes de PyQt5
+# para evitar conflictos de DLL loader (_framework_bindings).
+import cv2
+import mediapipe as mp
+
 import argparse
 import sys
 from PyQt5.QtWidgets import QApplication
