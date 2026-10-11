@@ -12,7 +12,7 @@ Para garantizar la fluidez del sistema y evitar cuellos de botella (cumpliendo c
 
 ```mermaid
 flowchart TD
-    CAM["Cámara Web (/dev/video1)"] -->| @ 30 FPS"| HILO_CAP["Hilo Dedicado de Captura (modulo1_cap.py)"]
+    CAM["Cámara Web (/dev/video1)"] -->|"@ 30 FPS"| HILO_CAP["Hilo Dedicado de Captura (modulo1_cap.py)"]
     HILO_CAP -->|"Buffer mínimo"| PAQ["PaqueteFotograma"]
     
     subgraph "Salida de Captura (Módulo 1)"
