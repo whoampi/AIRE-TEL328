@@ -131,4 +131,6 @@ python3 deteccion_mediapipe.py
 
 *(Para probar únicamente el módulo de captura de hardware de forma aislada, ejecutar: `python3 modulo1_cap.py`)*
 
+demo: https://www.youtube.com/watch?v=pORqP2CYIaE
+
 ---
