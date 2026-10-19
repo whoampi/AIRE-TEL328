@@ -64,6 +64,7 @@ def run_diagnostic(camera_index: int = 0):
         status_text = f"Postura: {gesture_res.posture}"
         if gesture_res.dynamic_gesture:
             status_text += f" | {gesture_res.dynamic_gesture}"
+            print(f"[Gesto] >> {gesture_res.dynamic_gesture} detectado con éxito!")
 
         cv2.putText(
             frame_bgr,

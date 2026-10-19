@@ -24,17 +24,20 @@ class CameraCapture:
         width: int = 1280,
         height: int = 720,
         target_fps: int = 30,
+        flip_horizontal: bool = True,
     ):
         """
         :param source: Índice de la cámara (ej. 0) o ruta a archivo de video para pruebas.
         :param width: Ancho deseado de la imagen capturada.
         :param height: Alto deseado de la imagen capturada.
         :param target_fps: Frecuencia de captura objetivo (30 FPS según especificación).
+        :param flip_horizontal: Espejar horizontalmente para experiencia natural de interacción frontal.
         """
         self.source = source
         self.width = width
         self.height = height
         self.target_fps = target_fps
+        self.flip_horizontal = flip_horizontal
 
         self.cap: Optional[cv2.VideoCapture] = None
         self._thread: Optional[threading.Thread] = None
@@ -104,6 +107,9 @@ class CameraCapture:
                     continue
                 time.sleep(0.005)
                 continue
+
+            if self.flip_horizontal:
+                frame = cv2.flip(frame, 1)
 
             # Conversión BGR a RGB estandarizada
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)

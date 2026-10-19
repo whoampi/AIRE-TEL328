@@ -47,3 +47,38 @@ def test_state_machine_pointer_hysteresis():
     sm.update(res_repose)
     assert sm.current_state == "REPOSO"
     assert actions[-1][0] == "HIDE_POINTER"
+
+
+def test_state_machine_navigation_hold():
+    """Valida que el estado NAVEGACION se mantenga durante navigation_hold_frames antes de volver a REPOSO."""
+    actions = []
+    sm = GestureStateMachine(
+        pointer_enter_frames=2,
+        pointer_exit_frames=2,
+        navigation_hold_frames=3,
+        on_action=lambda a, p: actions.append((a, p)),
+    )
+
+    res_swipe = GestureResult(
+        posture="MANO_ABIERTA",
+        pointer_tip_px=None,
+        dynamic_gesture="SWIPE_DERECHO",
+        confidence=0.95,
+    )
+    assert sm.update(res_swipe) == "NAVEGACION"
+    assert actions[-1][0] == "NEXT_SLIDE"
+
+    res_open = GestureResult(
+        posture="MANO_ABIERTA",
+        pointer_tip_px=None,
+        dynamic_gesture=None,
+        confidence=0.95,
+    )
+    # Frames 1 y 2 tras el swipe: se mantiene en NAVEGACION
+    assert sm.update(res_open) == "NAVEGACION"
+    assert sm.update(res_open) == "NAVEGACION"
+
+    # Frame 3 tras el swipe: expira navigation_hold_frames y vuelve a REPOSO
+    assert sm.update(res_open) == "REPOSO"
+    assert actions[-1][0] == "HIDE_POINTER"
+

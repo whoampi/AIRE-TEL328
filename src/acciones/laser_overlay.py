@@ -82,6 +82,18 @@ class LaserOverlay(QWidget):
         self.status_text = f"AIRE • {status}"
         self.update()
 
+    @pyqtSlot(str)
+    def notify_action(self, action_name: str):
+        """Muestra un badge de acción temporal sobre el overlay durante una presentación."""
+        self.cursor_visible = False
+        if action_name == "NEXT_SLIDE":
+            self.status_text = "AIRE • ➡ Siguiente"
+        elif action_name == "PREV_SLIDE":
+            self.status_text = "AIRE • ⬅ Anterior"
+        else:
+            self.status_text = f"AIRE • {action_name}"
+        self.update()
+
     def paintEvent(self, event):
         """Renderiza el punto láser con gradiente radial y halo brillante."""
         painter = QPainter(self)

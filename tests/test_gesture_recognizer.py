@@ -24,7 +24,7 @@ def create_synthetic_hand(index_extended: bool, others_extended: bool) -> HandDa
     px_list[6] = (280, 330)
     px_list[7] = (280, 260)
     if index_extended:
-        px_list[8] = (280, 180)  # Punta estirada hacia arriba lejos de la muñeca
+        px_list[8] = (280, 180)  # Punta estirada hacia arriba lejos de la muñeca y MCP
     else:
         px_list[8] = (280, 390)  # Punta doblada hacia la palma
 
@@ -69,7 +69,7 @@ def test_classify_pointer_posture():
 
 
 def test_classify_open_hand_posture():
-    """Valida la detección de MANO_ABIERTA cuando todos los dedos están extendidos."""
+    """Valida la detección de MANO_ABIERTA cuando los dedos están extendidos."""
     rec = GestureRecognizer()
     hand_open = create_synthetic_hand(index_extended=True, others_extended=True)
     res = rec.analyze(hand_open)
@@ -91,20 +91,18 @@ def test_classify_repose_posture():
 def test_swipe_right_detection():
     """Valida la detección cinemática de un barrido hacia la derecha."""
     rec = GestureRecognizer(
-        swipe_min_velocity_px_s=400.0,
-        swipe_min_displacement_px=60.0,
-        swipe_buffer_duration_s=0.35,
+        swipe_min_velocity_px_s=180.0,
+        swipe_min_displacement_px=45.0,
+        swipe_buffer_duration_s=0.45,
         swipe_cooldown_s=0.5,
     )
 
     t = 1.0
     detected = None
 
-    # Simular una mano abierta moviéndose rápidamente hacia la derecha
     for step in range(8):
-        x_pos = 100 + step * 25  # Desplazamiento total: 175 px en ~0.14 s
+        x_pos = 100 + step * 15  # Desplazamiento de 105 px en ~0.14 s
         synthetic_hand = create_synthetic_hand(index_extended=True, others_extended=True)
-        # Sobrescribir centro para inercia
         synthetic_hand = synthetic_hand._replace(center_px=(x_pos, 250))
 
         res = rec.analyze(synthetic_hand, timestamp=t)
@@ -114,3 +112,142 @@ def test_swipe_right_detection():
         t += 0.02
 
     assert detected == "SWIPE_DERECHO"
+
+
+def test_swipe_after_repose_period():
+    """Valida que una mano en reposo que luego hace un swipe se detecte de inmediato sin dilución."""
+    rec = GestureRecognizer(
+        swipe_min_velocity_px_s=180.0,
+        swipe_min_displacement_px=45.0,
+        swipe_buffer_duration_s=0.45,
+    )
+
+    t = 0.0
+    # 5 frames en reposo fijo en x=200
+    for _ in range(5):
+        h = create_synthetic_hand(index_extended=False, others_extended=False)
+        h = h._replace(center_px=(200, 250))
+        rec.analyze(h, timestamp=t)
+        t += 0.033
+
+    # Movimiento hacia la derecha con mano abierta
+    detected = None
+    for step in range(8):
+        x = 200 + step * 12  # Moverse 84 px a 360 px/s
+        h = create_synthetic_hand(index_extended=True, others_extended=True)
+        h = h._replace(center_px=(x, 250))
+        res = rec.analyze(h, timestamp=t)
+        if res.dynamic_gesture:
+            detected = res.dynamic_gesture
+            break
+        t += 0.033
+
+    assert detected == "SWIPE_DERECHO"
+
+
+def test_swipe_left_detection():
+    """Valida la detección cinemática de un barrido hacia la izquierda."""
+    rec = GestureRecognizer(
+        swipe_min_velocity_px_s=180.0,
+        swipe_min_displacement_px=45.0,
+    )
+
+    t = 1.0
+    detected = None
+
+    for step in range(8):
+        x_pos = 400 - step * 15  # Moverse hacia la izquierda (X decreciente)
+        synthetic_hand = create_synthetic_hand(index_extended=True, others_extended=True)
+        synthetic_hand = synthetic_hand._replace(center_px=(x_pos, 250))
+
+        res = rec.analyze(synthetic_hand, timestamp=t)
+        if res.dynamic_gesture:
+            detected = res.dynamic_gesture
+            break
+        t += 0.02
+
+    assert detected == "SWIPE_IZQUIERDO"
+
+
+def test_no_false_swipe_from_pointer_movement():
+    """Valida que mover la mano en modo PUNTERO y abrirla al final no dispare un swipe."""
+    rec = GestureRecognizer(
+        swipe_min_velocity_px_s=180.0,
+        swipe_min_displacement_px=45.0,
+    )
+
+    t = 1.0
+    # 6 frames moviéndose rápido hacia la derecha en postura PUNTERO
+    for step in range(6):
+        x_pos = 100 + step * 20
+        hand_ptr = create_synthetic_hand(index_extended=True, others_extended=False)
+        hand_ptr = hand_ptr._replace(center_px=(x_pos, 250))
+        res = rec.analyze(hand_ptr, timestamp=t)
+        assert res.dynamic_gesture is None
+        t += 0.02
+
+    # Último frame abre la mano al frenar
+    hand_open = create_synthetic_hand(index_extended=True, others_extended=True)
+    hand_open = hand_open._replace(center_px=(220, 250))
+    res_final = rec.analyze(hand_open, timestamp=t)
+    assert res_final.dynamic_gesture is None
+
+
+def test_no_return_swipe_from_cooldown_motion():
+    """Valida que devolver la mano durante el cooldown no dispare el swipe contrario al expirar."""
+    rec = GestureRecognizer(
+        swipe_min_velocity_px_s=180.0,
+        swipe_min_displacement_px=45.0,
+        swipe_cooldown_s=0.8,
+    )
+
+    t = 1.0
+    detected_first = None
+    for step in range(8):
+        x_pos = 100 + step * 15
+        hand_open = create_synthetic_hand(index_extended=True, others_extended=True)._replace(center_px=(x_pos, 250))
+        res = rec.analyze(hand_open, timestamp=t)
+        if res.dynamic_gesture:
+            detected_first = res.dynamic_gesture
+            break
+        t += 0.02
+
+    assert detected_first == "SWIPE_DERECHO"
+    swipe_time = t
+
+    # Durante el cooldown (ej. entre +0.5s y +0.78s), el usuario devuelve la mano hacia la izquierda
+    t = swipe_time + 0.50
+    for step in range(6):
+        x_pos = 200 - step * 20
+        hand_open = create_synthetic_hand(index_extended=True, others_extended=True)._replace(center_px=(x_pos, 250))
+        res = rec.analyze(hand_open, timestamp=t)
+        assert res.dynamic_gesture is None
+        t += 0.05
+
+    # Justo al cumplirse el cooldown (+0.82s), la mano ya volvió y se detiene: no debe disparar SWIPE_IZQUIERDO
+    t = swipe_time + 0.82
+    hand_open = create_synthetic_hand(index_extended=True, others_extended=True)._replace(center_px=(100, 250))
+    res_after = rec.analyze(hand_open, timestamp=t)
+    assert res_after.dynamic_gesture is None
+
+
+def test_no_false_swipe_on_sudden_hand_jump():
+    """Valida que un salto espacial brusco (ej. cambio de mano detectada) reinicie el buffer."""
+    rec = GestureRecognizer(
+        swipe_min_velocity_px_s=180.0,
+        swipe_min_displacement_px=45.0,
+        max_frame_jump_px=260.0,
+    )
+
+    t = 1.0
+    # 3 frames con mano abierta en x=150
+    for _ in range(3):
+        h = create_synthetic_hand(index_extended=True, others_extended=True)._replace(center_px=(150, 250))
+        rec.analyze(h, timestamp=t)
+        t += 0.03
+
+    # Salto brusco de 400 px en un solo frame (otra mano en x=550)
+    h_jump = create_synthetic_hand(index_extended=True, others_extended=True)._replace(center_px=(550, 250))
+    res = rec.analyze(h_jump, timestamp=t)
+    assert res.dynamic_gesture is None
+

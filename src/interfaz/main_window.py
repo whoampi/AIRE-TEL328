@@ -455,13 +455,22 @@ class MainWindow(QMainWindow):
             self.overlay.hide_cursor(status="Reposo")
 
         elif action_name == "NEXT_SLIDE":
-            self.keyboard_emu.next_slide()
+            if self.keyboard_emu.next_slide():
+                self.overlay.notify_action("NEXT_SLIDE")
 
         elif action_name == "PREV_SLIDE":
-            self.keyboard_emu.previous_slide()
+            if self.keyboard_emu.previous_slide():
+                self.overlay.notify_action("PREV_SLIDE")
 
     def _on_keyboard_action(self, action: str):
-        self.lbl_last_action.setText(f"Última acción: {action} ({time.strftime('%H:%M:%S')})")
+        if action == "NEXT_SLIDE":
+            self.lbl_last_action.setText(f"➡ AVANZAR DIAPOSITIVA (Swipe Derecho) [{time.strftime('%H:%M:%S')}]")
+            self.lbl_last_action.setStyleSheet("font-size: 12px; color: #3fb950; font-weight: bold; margin-top: 8px;")
+        elif action == "PREV_SLIDE":
+            self.lbl_last_action.setText(f"⬅ RETROCEDER DIAPOSITIVA (Swipe Izquierdo) [{time.strftime('%H:%M:%S')}]")
+            self.lbl_last_action.setStyleSheet("font-size: 12px; color: #58a6ff; font-weight: bold; margin-top: 8px;")
+        else:
+            self.lbl_last_action.setText(f"Última acción: {action} ({time.strftime('%H:%M:%S')})")
 
     def _process_frame(self):
         """Pipeline frame-a-frame en tiempo real."""
