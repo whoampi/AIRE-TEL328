@@ -4,29 +4,6 @@
 
 El objetivo principal de este módulo es abstraer la complejidad de la ventana gráfica y del sistema operativo (Linux y Windows), entregando una interfaz limpia, fuertemente desacoplada y orientada a objetos (`PunteroVirtual`) para que el resto del equipo pueda proyectar, mover y controlar el puntero láser sobre cualquier diapositiva o presentación en tiempo real, sin bloquear el hilo principal ni interceptar los clics del usuario (*click-through*).
 
----
-
-## Arquitectura del Pipeline
-
-Para garantizar máxima fluidez y eliminar tirones (*jitter*) causados por el GIL (*Global Interpreter Lock*) de Python al procesar visión computacional con OpenCV o MediaPipe, el renderizado gráfico corre en un **subproceso independiente a 60 FPS**, comunicándose mediante variables atómicas en memoria compartida:
-
-```mermaid
-flowchart TD
-    M2["Módulo 2: Detección de Posturas (Fernanda T1.2.1)"] -->|"Activar / Desactivar"| VIS["puntero.mostrar() / ocultar()"]
-    M3["Módulo 3: Homografía (Paulo T2.1.3)"] -->|"Coordenadas pantalla (px, py)"| MOV["puntero.mover(x, y)"]
-    
-    subgraph "Módulo de Acciones (T1.3.2 - Alonso)"
-        VIS --> MEM["Memoria Compartida Atómica (mp.Value)"]
-        MOV --> MEM
-        MEM -->|"Baja latencia (<1ms)"| GUI["Subproceso Gráfico PyQt5 (60 FPS)"]
-        GUI -->|"Click-Through + Transparencia Total"| OVERLAY["Ventana Overlay Frameless Always-on-top"]
-    end
-
-    OVERLAY -->|"Renderizado Óptico Haz Láser"| PANTALLA["Escritorio / Presentación en Pantalla Completa"]
-```
-
----
-
 ## Módulo 4: Puntero Láser Virtual (`puntero_virtual.py`)
 
 Este módulo aísla completamente las dependencias de ventana y plataforma. Se ejecuta en un subproceso en segundo plano (`multiprocessing.Process`), garantizando que la ventana gráfica corra en su propio ciclo de eventos nativo de Qt sin competir por CPU con los módulos de visión.
