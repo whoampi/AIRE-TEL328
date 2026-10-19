@@ -135,6 +135,6 @@ Permite ingresar coordenadas en tiempo real para verificar el posicionamiento in
 
 ## Evidencia Oficial de Entrega (T1.3.2)
 
-* Archivo generado: **`captura_puntero_t1_3_2.png`** (Captura en resolución nativa de 1920x1080 generada mediante el comando `captura` desde la consola de prueba, mostrando el puntero láser virtual proyectado sobre una diapositiva real de presentación de AIRE).
+la evidencia se encuentra en la carpeta https://github.com/whoampi/AIRE-TEL328/tree/main/src/acciones/evidencia
 
 ---
