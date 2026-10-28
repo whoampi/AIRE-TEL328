@@ -83,6 +83,88 @@ Se dispone de un clasificador funcional de posturas integrado con los módulos d
 
 ---
 
+## T1.2.2: Detección del barrido lateral a izquierda y derecha
+
+**Responsable:** Benjamín Abde
+
+### 1. Descripción
+
+Esta tarea implementa la detección cinemática de gestos dinámicos de barrido horizontal (*swipe* hacia la izquierda y hacia la derecha) a partir del seguimiento temporal del centroide de la palma (`centro_palma`) entregado por el módulo de extracción de landmarks (`T1.1.1`) y la postura clasificada (`T1.2.1`).
+
+Su objetivo es identificar desplazamientos laterales intencionales de la mano abierta para avanzar o retroceder diapositivas (`RF1`), discriminando movimientos naturales de gesticulación, transiciones desde el modo puntero y el movimiento de retorno de la mano hacia el centro (`RNF3`).
+
+### 2. Archivos implementados
+
+| Archivo | Descripción |
+|---|---|
+| `deteccion_barrido.py` | Contiene la clase `DetectorBarrido` y la función `detectar_barrido(mano, detector)`, encargadas de evaluar la trayectoria y velocidad horizontal de la palma. |
+| `prueba_barrido.py` | Script de pruebas que incluye validaciones automáticas con trayectorias simuladas (`assert`) y modo de prueba interactiva en vivo con cámara web (`--camara`). |
+| `evidencia/video_demo_T1_2_2.mp4` | Video corto demostrativo del reconocimiento de barridos laterales en tiempo real. |
+
+### 3. Funcionamiento
+
+El detector mantiene una ventana temporal deslizante de hasta `0.45 s` con las muestras recientes `(timestamp, x, y, postura)` del centro de la palma (`mano.centro_palma`). En cada fotograma evalúa sub-trazos activos dentro del rango `0.08 s <= dt <= 0.40 s` que finalizan en el cuadro actual, evitando que periodos previos de reposo diluyan el cálculo de la velocidad.
+
+Para confirmar un barrido válido se exigen las siguientes condiciones:
+
+| Criterio | Condición evaluada | Propósito |
+|---|---|---|
+| Postura habilitadora | Inicio y término del trazo en `MANO_ABIERTA` ($\ge 75\%$ del trazo abierto y sin cuadros en `PUNTERO`). | Evitar disparos al mover el dedo apuntando o con el puño cerrado. |
+| Desplazamiento mínimo | $|\Delta x| \ge 75\text{ px}$ | Descartar micro-movimientos o temblores de la mano. |
+| Velocidad mínima | $v_x = |\Delta x| / \Delta t \ge 240\text{ px/s}$ | Confirmar que el gesto sea un barrido rápido e intencional. |
+| Predominancia horizontal | $|\Delta x| \ge 1.5 \cdot |\Delta y|$ | Rechazar elevaciones o bajadas diagonales del brazo. |
+| Monotonía direccional | Sin retrocesos $> 5\text{ px}$ en sentido contrario dentro del trazo. | Descartar movimientos erráticos de ida y vuelta. |
+| Filtro de saltos y *cooldown* | Reinicio ante saltos $> 260\text{ px}$ e inhibición de buffer durante `0.8 s` tras un disparo. | Impedir que el retorno de la mano al centro o un cambio de mano dispare el barrido opuesto. |
+
+Según el signo del desplazamiento horizontal $\Delta x$, el módulo emite:
+- `BARRIDO_DERECHA` ($\Delta x > 0$)
+- `BARRIDO_IZQUIERDA` ($\Delta x < 0$)
+- `None` (si no se cumple un barrido intencional)
+
+### 4. Integración
+
+El flujo de procesamiento sigue la estructura modular del repositorio:
+
+1. `modulo1_cap.py`: captura los fotogramas de la cámara web.
+2. `extraccion_landmarks.py`: obtiene el objeto `DatosMano` con `centro_palma` y el estado de los dedos.
+3. `reconocimiento_posturas.py`: determina la postura actual (`MANO_ABIERTA`, `PUNTERO`, `REPOSO`, `TRANSICION`).
+4. `deteccion_barrido.py`: analiza la cinemática de `centro_palma` y emite `BARRIDO_DERECHA` o `BARRIDO_IZQUIERDA`, compatibles directamente con `Evento` de `maquina_estados.py`.
+
+### 5. Ejecución
+
+Para ejecutar la batería de pruebas simuladas desde la raíz del repositorio:
+
+```bash
+python src/gestos/prueba_barrido.py
+```
+
+Para ejecutar la prueba interactiva en vivo utilizando la cámara web:
+
+```bash
+python src/gestos/prueba_barrido.py --camara
+```
+
+### 6. Pruebas y resultados
+
+Se verificó el detector tanto mediante escenarios simulados como con pruebas en vivo frente a la cámara:
+
+| Prueba realizada | Resultado observado |
+|---|---|
+| Desplazamiento rápido a la derecha con mano abierta | `BARRIDO_DERECHA` detectado correctamente. |
+| Desplazamiento rápido a la izquierda con mano abierta | `BARRIDO_IZQUIERDA` detectado correctamente. |
+| Barrido inmediatamente después de estar en reposo | Detectado sin dilución de velocidad. |
+| Movimiento rápido en modo `PUNTERO` abriendo la mano al final | Rechazado correctamente (`None`). |
+| Retorno de la mano al centro durante el período de *cooldown* | Ignorado sin disparar el barrido inverso. |
+| Salto brusco de coordenadas por cambio de mano | Buffer reiniciado sin falso positivo. |
+
+### 7. Evidencia y estado de la tarea
+
+**T1.2.2 — Implementada y validada (Código + video corto).**
+
+El video demostrativo se encuentra en [`src/gestos/evidencia/video_demo_T1_2_2.mp4`](./evidencia/video_demo_T1_2_2.mp4).
+
+---
+
 ## T1.4.1: Máquina de estados para integración de posturas, barridos y acciones
 
 **Responsable:** Fernanda Manríquez
@@ -211,5 +293,3 @@ Se desarrolló una máquina de estados que integra el reconocimiento de posturas
 - Realizar pruebas adicionales de estabilidad, seguridad y rendimiento.
 
 La implementación actual constituye una base funcional para la posterior integración del sistema AIRE.
-
-
