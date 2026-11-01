@@ -13,7 +13,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "acciones"))
 
-from pynput.keyboard import Key
 from keyboard_emulator import KeyboardEmulator
 from deteccion_barrido import DetectorBarrido, detectar_barrido
 from maquina_estados import MaquinaEstados, Evento
@@ -24,11 +23,11 @@ class TecladoFalso:
     def __init__(self):
         self.teclas = []
 
-    def press(self, tecla):
-        self.teclas.append(tecla)
+    def tecla_derecha(self):
+        self.teclas.append("DERECHA")
 
-    def release(self, tecla):
-        pass
+    def tecla_izquierda(self):
+        self.teclas.append("IZQUIERDA")
 
 
 def armar_navegacion(maquina, detector):
@@ -73,7 +72,7 @@ def probar_barrido_mueve_diapositiva():
     print("Teclas enviadas por el emulador:", teclado.teclas)
 
     assert accion == "BARRIDO_DERECHA"
-    assert teclado.teclas == [Key.right]
+    assert teclado.teclas == ["DERECHA"]
     print("PRUEBA SUPERADA: la accion de la maquina de estados movio la diapositiva real")
 
 
