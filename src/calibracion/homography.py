@@ -23,6 +23,9 @@ class HomographyCalibrator:
         self.camera_points: List[Tuple[float, float]] = []
         self.homography_matrix: Optional[np.ndarray] = None
         self.is_calibrated: bool = False
+        # Resolución de la imagen de cámara usada al calibrar (la H solo vale para ella)
+        self.camera_width: Optional[int] = None
+        self.camera_height: Optional[int] = None
 
     def reset(self):
         """Reinicia los puntos de calibración y la matriz."""
@@ -114,6 +117,8 @@ class HomographyCalibrator:
         data = {
             "target_width": self.target_width,
             "target_height": self.target_height,
+            "camera_width": self.camera_width,
+            "camera_height": self.camera_height,
             "camera_points": self.camera_points,
             "homography_matrix": self.homography_matrix.tolist()
         }
@@ -136,6 +141,8 @@ class HomographyCalibrator:
 
             self.target_width = data.get("target_width", 1920)
             self.target_height = data.get("target_height", 1080)
+            self.camera_width = data.get("camera_width")
+            self.camera_height = data.get("camera_height")
             self.camera_points = [tuple(p) for p in data["camera_points"]]
             self.homography_matrix = np.array(data["homography_matrix"], dtype=np.float64)
             self.is_calibrated = True

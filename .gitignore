@@ -218,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Calibración local de cada sala/proyector (T2.1.2)
+calibracion.json
