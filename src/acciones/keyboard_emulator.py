@@ -4,10 +4,68 @@ Inyección de eventos de teclado a nivel del sistema operativo para control
 independiente y universal de presentaciones (PowerPoint, Acrobat, Google Slides).
 """
 
-import os
+import platform
 import time
 from typing import Optional, Callable
-from pynput.keyboard import Controller, Key
+
+
+class _ControladorEvdev:
+    """
+    Envía las flechas por UInput (python-evdev): inyección a nivel de kernel,
+    funciona igual en Xorg y en Wayland y no depende de ningún servicio externo.
+    Requiere pertenecer al grupo del dispositivo /dev/uinput (ver README).
+    """
+
+    def __init__(self):
+        from evdev import UInput, ecodes
+        self._ecodes = ecodes
+        self._dispositivo = UInput(
+            {ecodes.EV_KEY: [ecodes.KEY_RIGHT, ecodes.KEY_LEFT]},
+            name="aire-keyboard-emulator",
+        )
+
+    def _pulsar(self, codigo: int) -> None:
+        self._dispositivo.write(self._ecodes.EV_KEY, codigo, 1)
+        self._dispositivo.syn()
+        self._dispositivo.write(self._ecodes.EV_KEY, codigo, 0)
+        self._dispositivo.syn()
+
+    def tecla_derecha(self) -> None:
+        self._pulsar(self._ecodes.KEY_RIGHT)
+
+    def tecla_izquierda(self) -> None:
+        self._pulsar(self._ecodes.KEY_LEFT)
+
+
+class _ControladorPynput:
+    """Respaldo multiplataforma con pynput (usado en Windows y Mac, o si falla UInput)."""
+
+    def __init__(self):
+        from pynput.keyboard import Controller, Key
+        self._controlador = Controller()
+        self._Key = Key
+
+    def tecla_derecha(self) -> None:
+        self._controlador.press(self._Key.right)
+        self._controlador.release(self._Key.right)
+
+    def tecla_izquierda(self) -> None:
+        self._controlador.press(self._Key.left)
+        self._controlador.release(self._Key.left)
+
+
+def _crear_controlador_por_defecto():
+    """
+    En Linux usa UInput (python-evdev): no necesita sesión Xorg ni servicio de fondo.
+    Si no está disponible (falta el paquete o el permiso sobre /dev/uinput), cae a pynput.
+    En Windows y Mac usa pynput directamente.
+    """
+    if platform.system() == "Linux":
+        try:
+            return _ControladorEvdev()
+        except Exception as e:
+            print(f"[KeyboardEmulator] AVISO: no se pudo usar UInput ({e}), se usa pynput como respaldo.")
+    return _ControladorPynput()
 
 
 class KeyboardEmulator:
@@ -27,12 +85,10 @@ class KeyboardEmulator:
         """
         :param cooldown_seconds: Tiempo mínimo de espera entre comandos (por defecto 0.8s según especificación).
         :param on_action_callback: Función opcional para notificar a la interfaz de una acción emitida.
-        :param keyboard: Controlador de teclado alternativo (por defecto pynput). Útil en pruebas.
+        :param keyboard: Controlador de teclado alternativo (por defecto UInput/pynput según la plataforma).
+                          Útil en pruebas: debe tener los métodos tecla_derecha() y tecla_izquierda().
         """
-        if keyboard is None and os.environ.get("XDG_SESSION_TYPE") == "wayland":
-            print("[KeyboardEmulator] AVISO: sesión Wayland. Las teclas no llegan a otras ventanas, "
-                  "usar la sesión 'Ubuntu en Xorg'.")
-        self.keyboard = keyboard if keyboard is not None else Controller()
+        self.keyboard = keyboard if keyboard is not None else _crear_controlador_por_defecto()
         self.cooldown_seconds = cooldown_seconds
         self.last_action_time: float = 0.0
         self.on_action_callback = on_action_callback
@@ -50,8 +106,7 @@ class KeyboardEmulator:
             return False
 
         try:
-            self.keyboard.press(Key.right)
-            self.keyboard.release(Key.right)
+            self.keyboard.tecla_derecha()
             self.last_action_time = time.time()
             if self.on_action_callback:
                 self.on_action_callback("NEXT_SLIDE")
@@ -69,8 +124,7 @@ class KeyboardEmulator:
             return False
 
         try:
-            self.keyboard.press(Key.left)
-            self.keyboard.release(Key.left)
+            self.keyboard.tecla_izquierda()
             self.last_action_time = time.time()
             if self.on_action_callback:
                 self.on_action_callback("PREV_SLIDE")
