@@ -115,3 +115,26 @@ Permite ingresar coordenadas en tiempo real para verificar el posicionamiento in
 la evidencia se encuentra en la carpeta https://github.com/whoampi/AIRE-TEL328/tree/main/src/acciones/evidencia
 
 ---
+
+---
+
+## T1.3.1: Envío de teclas de avance y retroceso
+
+**Responsable:** Juan Pablo Prieto
+
+`keyboard_emulator.py` (`KeyboardEmulator`) envía flecha derecha o izquierda al programa que tenga el foco, con un cooldown de 0.8 s para evitar repeticiones. El método `ejecutar(accion)` recibe directamente lo que entrega la máquina de estados (T1.4.1): `BARRIDO_DERECHA` avanza y `BARRIDO_IZQUIERDA` retrocede.
+
+```python
+from keyboard_emulator import KeyboardEmulator
+emulador = KeyboardEmulator()
+accion = maquina.procesar_evento(evento)
+emulador.ejecutar(accion)
+```
+
+Requisitos:
+- Sesión **Ubuntu en Xorg**. En Wayland el sistema bloquea las teclas enviadas a otras ventanas.
+- `pynput` sin su backend `evdev` (que necesita compilador): `uv pip install --no-deps pynput && uv pip install python-xlib six`
+
+Prueba con una presentación abierta en pantalla completa: `python src/acciones/prueba_teclas.py`
+
+Pruebas unitarias (usan un teclado falso): `python -m pytest tests/test_keyboard_emulator.py`
