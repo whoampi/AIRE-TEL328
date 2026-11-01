@@ -131,9 +131,18 @@ accion = maquina.procesar_evento(evento)
 emulador.ejecutar(accion)
 ```
 
-Requisitos:
-- Sesión **Ubuntu en Xorg**. En Wayland el sistema bloquea las teclas enviadas a otras ventanas.
-- `pynput` sin su backend `evdev` (que necesita compilador): `uv pip install --no-deps pynput && uv pip install python-xlib six`
+Envía las teclas con `python-evdev` (UInput) en Linux, que inyecta a nivel de kernel y funciona igual en Xorg y en Wayland sin necesitar ninguna sesión en particular ni un servicio de fondo. En Windows y Mac usa `pynput` directamente. Si falta el paquete o el permiso sobre `/dev/uinput`, cae automáticamente a `pynput` como respaldo (bajo Wayland eso no llega a otras ventanas).
+
+Requisitos en Linux (una sola vez):
+```bash
+sudo apt install build-essential   # python-evdev compila una extensión en C
+uv pip install evdev
+sudo groupadd -f uinput
+sudo usermod -aG uinput $USER
+echo 'KERNEL=="uinput", GROUP="uinput", MODE="0660", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/99-uinput.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+Cerrar sesión y volver a entrar para que el grupo `uinput` tome efecto.
 
 Prueba con una presentación abierta en pantalla completa: `python src/acciones/prueba_teclas.py`
 

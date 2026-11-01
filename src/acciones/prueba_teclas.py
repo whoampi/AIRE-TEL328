@@ -5,7 +5,7 @@ Responsable: Juan Pablo Prieto
 Simula las acciones que entrega la máquina de estados (T1.4.1) y las envía
 como flechas al programa que tenga el foco, usando KeyboardEmulator.
 
-Uso (desde la raíz del repo, en sesión "Ubuntu en Xorg"):
+Uso (desde la raíz del repo, con el grupo uinput configurado, ver README):
   python src/acciones/prueba_teclas.py
 Durante la cuenta regresiva, hacer clic en la presentación (en modo pantalla completa).
 """

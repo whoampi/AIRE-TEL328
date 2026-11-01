@@ -4,7 +4,6 @@ Usan un teclado falso para no enviar teclas reales a la ventana activa.
 """
 
 import time
-from pynput.keyboard import Key
 from src.acciones.keyboard_emulator import KeyboardEmulator
 
 
@@ -12,11 +11,11 @@ class TecladoFalso:
     def __init__(self):
         self.teclas = []
 
-    def press(self, tecla):
-        self.teclas.append(tecla)
+    def tecla_derecha(self):
+        self.teclas.append("DERECHA")
 
-    def release(self, tecla):
-        pass
+    def tecla_izquierda(self):
+        self.teclas.append("IZQUIERDA")
 
 
 def test_keyboard_emulator_cooldown():
@@ -55,4 +54,4 @@ def test_ejecutar_acciones_maquina_estados():
     assert emu.ejecutar("BARRIDO_IZQUIERDA") is True
     assert emu.ejecutar(None) is False
     assert emu.ejecutar("PUNTERO") is False
-    assert teclado.teclas == [Key.right, Key.left]
+    assert teclado.teclas == ["DERECHA", "IZQUIERDA"]
