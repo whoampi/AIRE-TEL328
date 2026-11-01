@@ -34,8 +34,11 @@ from maquina_estados import MaquinaEstados, Evento
 def main():
     captura = Modulo1Captura(fps_objetivo=30)
     extractor = ExtractorLandmarks()
-    detector_barrido = DetectorBarrido()
+    # cooldown_s mas largo que el default (0.8s): evita que el gesto de
+    # devolver la mano despues de un barrido se lea como otro barrido.
+    detector_barrido = DetectorBarrido(cooldown_s=1.5)
     maquina = MaquinaEstados()
+    maquina.cooldown = 1.5  # idem, en la maquina de estados (default 1.0s)
     emulador = KeyboardEmulator(
         on_action_callback=lambda a: print(f"  tecla enviada: {a}")
     )
