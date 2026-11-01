@@ -45,6 +45,9 @@ def main():
         extractor.cerrar()
         return
 
+    NOMBRE_VENTANA = "AIRE - Hito 1: Demo punta a punta"
+    cv2.namedWindow(NOMBRE_VENTANA, cv2.WINDOW_NORMAL)
+
     ultimo_id = -1
     ultima_accion = "-"
 
@@ -84,7 +87,7 @@ def main():
             cv2.putText(imagen, f"Ultima accion: {ultima_accion}", (20, 160),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 200, 255), 2)
 
-            cv2.imshow("AIRE - Hito 1: Demo punta a punta", imagen)
+            cv2.imshow(NOMBRE_VENTANA, imagen)
 
             if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
                 break
