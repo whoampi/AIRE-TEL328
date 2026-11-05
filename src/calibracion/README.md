@@ -1,3 +1,120 @@
+## T2.1.1: Estabilización del puntero en vivo
+
+**Responsable:** Paulo Vargas
+
+### 1. Descripción
+
+Esta tarea implementa la integración de la estabilización del puntero con la captura de cámara, el reconocimiento de la postura de puntero y la ventana transparente del proyecto.
+
+El objetivo es reducir las variaciones de las coordenadas del dedo índice mediante el filtro One Euro desarrollado en T2.2.1 por Benjamín Abde, permitiendo comparar la posición original y la posición filtrada en tiempo real. Se reutilizan los módulos de captura y puntero de Alonso y el clasificador de posturas de Fernanda.
+
+### 2. Archivos implementados
+
+| Archivo | Descripción |
+|---|---|
+| `estabilizacion_puntero.py` | Contiene la clase `EstabilizadorPuntero`, que administra el filtrado y su reinicio, y la función `mapear_a_pantalla`, utilizada en la demostración. |
+| `prueba_estabilizacion.py` | Script de prueba en vivo con cámara, comparación de coordenadas crudas y filtradas, control del puntero y grabación de evidencia. |
+| `test_estabilizacion.py` | Pruebas automáticas de reducción de ruido sintético, recuperación del seguimiento, validación de entradas y mapeo de coordenadas. |
+
+El filtro original de T2.2.1 se utiliza como dependencia, sin modificar su implementación.
+
+### 3. Funcionamiento
+
+El sistema obtiene la punta del índice desde `DatosMano` y comprueba que la postura sea `PUNTERO`. Las coordenadas se transforman proporcionalmente a píxeles de pantalla y se procesan con `FiltroOneEuro2D` antes de enviarlas a `PunteroVirtual`.
+
+| Condición | Comportamiento |
+|---|---|
+| Postura `PUNTERO` | Actualiza la posición del puntero con las coordenadas filtradas. |
+| Otra postura o ausencia de mano | Oculta el puntero y reinicia el filtro. |
+| Cambio de lateralidad, pausa mayor a 0.25 s o tiempo no creciente | Reinicia el filtro para evitar arrastrar una trayectoria anterior. |
+| Coordenadas o tiempo no finitos | Descarta la muestra y reinicia el filtro. |
+| Ausencia de nuevos fotogramas durante más de 0.25 s | Oculta el puntero y reinicia el filtro. |
+
+La ventana comparativa representa la posición cruda en **naranja** y la filtrada en **verde**. Es posible alternar cuál de las dos controla el puntero sin interrumpir la comparación.
+
+### 4. Integración
+
+El flujo de procesamiento utilizado es:
+
+1. `modulo1_cap.py`: captura los fotogramas de la cámara.
+2. `extraccion_landmarks.py`: entrega la posición del índice y los datos de la mano.
+3. `reconocimiento_posturas.py`: identifica la postura `PUNTERO`.
+4. `estabilizacion_puntero.py`: realiza el mapeo de demostración y administra el filtro One Euro.
+5. `puntero_virtual.py`: muestra el puntero sobre la pantalla.
+6. `prueba_estabilizacion.py`: coordina la demostración y registra la evidencia.
+
+Esta versión utiliza un **mapeo proporcional con espejo horizontal**, sin calibración proyectiva. La transformación mediante homografía corresponde a T2.1.3; sus coordenadas de pantalla podrán entregarse a `EstabilizadorPuntero.actualizar` en lugar del mapeo proporcional. La prueba trabaja con una sola mano y no identifica al presentador entre varias personas.
+
+### 5. Ejecución
+
+Se requiere una cámara web, OpenCV, MediaPipe Tasks, NumPy, PyQt5 y el modelo `hand_landmarker.task` ubicado en `src/captura`.
+
+Desde la raíz del repositorio (`AIRE-TEL328`), ejecutar:
+
+```bash
+python src/calibracion/prueba_estabilizacion.py
+```
+
+Si el modelo se encuentra en otra carpeta, indicar su ruta real mediante `--modelo`. Para seleccionar la cámara, utilizar `--cam 0` o `--cam 1`.
+
+Para ejecutar únicamente la ventana comparativa, sin el puntero transparente:
+
+```bash
+python src/calibracion/prueba_estabilizacion.py --sin-overlay
+```
+
+En este modo se utiliza una referencia de pantalla de 1280 × 720 píxeles. Con el puntero transparente se usa la resolución de la pantalla principal.
+
+Los parámetros iniciales son `min_cutoff=1.2` y `beta=0.015`. Se pueden ajustar al iniciar:
+
+```bash
+python src/calibracion/prueba_estabilizacion.py --min-cutoff 1.0 --beta 0.01
+```
+
+La ventana de AIRE debe estar enfocada para recibir los controles:
+
+| Tecla | Acción |
+|---|---|
+| `F` | Activa o desactiva el filtrado de la salida enviada al puntero. |
+| `R` | Inicia o detiene la grabación MP4 y el registro CSV. |
+| `E` | Marca el inicio o fin de una fase de apuntado quieto en el CSV. |
+| `S` | Guarda una captura PNG de la ventana comparativa. |
+| `Q` / `Esc` | Finaliza la prueba y libera los recursos. |
+
+### 6. Pruebas y resultados
+
+Se implementaron cinco pruebas automáticas, ejecutables sin cámara ni interfaz gráfica:
+
+```bash
+python -m unittest discover -s src/calibracion -p test_estabilizacion.py -v
+```
+
+| Prueba realizada | Resultado |
+|---|---|
+| Reducción de ruido sintético en apuntado fijo | Desviación estándar filtrada inferior al 50 % de la señal de entrada, después del tramo inicial. |
+| Recuperación tras pérdida de mano, cambio de postura, pausa, lateralidad o retroceso temporal | Reinicio sin arrastrar la posición anterior. |
+| Entrada no finita y recuperación posterior | Muestra descartada y seguimiento recuperado. |
+| Mapeo de esquinas, espejo y límites de pantalla | Coordenadas dentro del rango esperado. |
+| Parámetros inválidos del filtro | Rechazados mediante `ValueError`. |
+
+Las cinco pruebas automáticas fueron superadas. También se realizó una ejecución inicial con cámara y generación de video y CSV. La evaluación cuantitativa de estabilidad y latencia con cámara real y proyector queda pendiente; las pruebas sintéticas no demuestran por sí solas el cumplimiento de RNF2 en sala.
+
+### 7. Evidencia y estado de la tarea
+
+**T2.1.1 — Implementada y probada inicialmente; pendiente de medición en sala e incorporación de la evidencia de entrega.**
+
+La demostración guarda los archivos en `src/calibracion/evidencia/T2_1_1/`, o en la carpeta indicada mediante `--salida`:
+
+| Formato | Contenido |
+|---|---|
+| MP4 | Cámara y panel comparativo, grabados a 20 FPS, sin audio ni captura completa del escritorio. Puede repetir imágenes cuando la inferencia es más lenta. |
+| CSV | Tiempo, postura, coordenadas crudas y filtradas en píxeles de pantalla, estado del filtro, fases quietas y tiempo de procesamiento. |
+| PNG | Captura de la ventana comparativa. |
+
+Para la evidencia se propone mostrar apuntado fijo, movimientos lentos y rápidos, comparación con el filtro desactivado y recuperación tras retirar la mano. El CSV permite comparar la dispersión de las coordenadas durante cada fase quieta por separado. El tiempo de procesamiento mostrado no representa la latencia completa desde la captura hasta la visualización.
+
+---
+
 ## T2.2.1: Filtro de suavizado del puntero (EMA o One Euro) probado con trayectorias grabadas
 
 **Responsable:** Benjamín Abde
