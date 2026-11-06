@@ -189,3 +189,29 @@ Se evaluó el comportamiento del `FiltroOneEuro2D` frente a la señal bruta sin 
 **T2.2.1 — Implementada y validada con trayectorias grabadas (Código + captura).**
 
 La evidencia gráfica y los datos de la trayectoria evaluada se encuentran en la carpeta [`src/calibracion/evidencia/`](./evidencia/).
+
+---
+
+## T2.1.2: Calibración de la proyección con 4 esquinas
+
+**Responsable:** Juan Pablo Prieto
+
+`calibrar_esquinas.py` muestra la cámara (módulo de captura de Alonso) y permite marcar con el mouse las 4 esquinas de la proyección, en cualquier orden. Con ellas `homography.py` (`HomographyCalibrator`, de Benjamín) calcula la homografía cámara → pantalla y se guarda en `calibracion.json` (no se sube al repo: depende de cada sala).
+
+```bash
+python src/calibracion/calibrar_esquinas.py --ancho 1920 --alto 1080   # resolución de la presentación
+python src/calibracion/calibrar_esquinas.py --imagen foto.jpg          # sobre una imagen fija
+```
+
+Controles: clic = esquina, `z` deshacer, `r` borrar, `s` guardar, `q` salir. Con las 4 esquinas se abre una *vista rectificada* para comprobar que la proyección queda bien encuadrada.
+
+Uso desde T2.1.3:
+
+```python
+from homography import HomographyCalibrator
+calib = HomographyCalibrator()
+calib.load_from_file("src/calibracion/calibracion.json")
+x_pantalla, y_pantalla = calib.transform_point(*mano.punta_indice)  # en píxeles de cámara
+```
+
+Pruebas: `python -m pytest tests/test_homography.py`
