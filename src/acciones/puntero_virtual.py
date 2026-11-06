@@ -88,6 +88,13 @@ def _proceso_overlay_gui(
     # Silenciar advertencias de plataforma innecesarias en Linux
     os.environ.setdefault("QT_LOGGING_RULES", "*=false")
 
+    # cv2 sobrescribe QT_QPA_PLATFORM_PLUGIN_PATH con su propio Qt al importarse;
+    # si ya se importó cv2 en este proceso, hay que devolverla al Qt de PyQt5
+    # o el plugin "xcb" falla al cargar aunque exista.
+    import PyQt5
+    os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = os.path.join(
+        os.path.dirname(PyQt5.__file__), "Qt5", "plugins")
+
     from PyQt5.QtWidgets import QApplication, QWidget
     from PyQt5.QtCore import Qt, QTimer
     from PyQt5.QtGui import QPainter, QColor, QRadialGradient
