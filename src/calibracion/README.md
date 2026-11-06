@@ -1,3 +1,10 @@
+## T2.1.3: Índice a pantalla con homografía
+
+`puntero_calibrado.py` conecta el JSON de calibración, `HomographyCalibrator`,
+`EstabilizadorPuntero` y el overlay `PunteroVirtual`, sin modificar esas dependencias.
+Consulta [preparación, pruebas y guion del video](ENTREGA_T2_1_3.md).
+La evidencia real de esta tarea queda pendiente de grabación y enlace privado.
+
 ## T2.1.1: Estabilización del puntero en vivo
 
 **Responsable:** Paulo Vargas
