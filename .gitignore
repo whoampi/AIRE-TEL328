@@ -221,3 +221,6 @@ __marimo__/
 
 # Calibración local de cada sala/proyector (T2.1.2)
 calibracion.json
+
+# Claude Code local settings (permisos personales, no del equipo)
+.claude/settings.local.json

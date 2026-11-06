@@ -115,3 +115,35 @@ Permite ingresar coordenadas en tiempo real para verificar el posicionamiento in
 la evidencia se encuentra en la carpeta https://github.com/whoampi/AIRE-TEL328/tree/main/src/acciones/evidencia
 
 ---
+
+---
+
+## T1.3.1: Envío de teclas de avance y retroceso
+
+**Responsable:** Juan Pablo Prieto
+
+`keyboard_emulator.py` (`KeyboardEmulator`) envía flecha derecha o izquierda al programa que tenga el foco, con un cooldown de 0.8 s para evitar repeticiones. El método `ejecutar(accion)` recibe directamente lo que entrega la máquina de estados (T1.4.1): `BARRIDO_DERECHA` avanza y `BARRIDO_IZQUIERDA` retrocede.
+
+```python
+from keyboard_emulator import KeyboardEmulator
+emulador = KeyboardEmulator()
+accion = maquina.procesar_evento(evento)
+emulador.ejecutar(accion)
+```
+
+Envía las teclas con `python-evdev` (UInput) en Linux, que inyecta a nivel de kernel y funciona igual en Xorg y en Wayland sin necesitar ninguna sesión en particular ni un servicio de fondo. En Windows y Mac usa `pynput` directamente. Si falta el paquete o el permiso sobre `/dev/uinput`, cae automáticamente a `pynput` como respaldo (bajo Wayland eso no llega a otras ventanas).
+
+Requisitos en Linux (una sola vez):
+```bash
+sudo apt install build-essential   # python-evdev compila una extensión en C
+uv pip install evdev
+sudo groupadd -f uinput
+sudo usermod -aG uinput $USER
+echo 'KERNEL=="uinput", GROUP="uinput", MODE="0660", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/99-uinput.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+Cerrar sesión y volver a entrar para que el grupo `uinput` tome efecto.
+
+Prueba con una presentación abierta en pantalla completa: `python src/acciones/prueba_teclas.py`
+
+Pruebas unitarias (usan un teclado falso): `python -m pytest tests/test_keyboard_emulator.py`
