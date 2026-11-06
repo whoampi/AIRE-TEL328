@@ -224,3 +224,6 @@ calibracion.json
 
 # Claude Code local settings (permisos personales, no del equipo)
 .claude/settings.local.json
+
+# Paquetes locales para entregar por Drive
+/entregables/
