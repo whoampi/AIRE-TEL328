@@ -1,0 +1,18 @@
+# Dependencias de AIRE. Instalar con: uv pip install -r requirements.txt
+#
+# No agregues opencv-python: mediapipe ya instala opencv-contrib-python como
+# dependencia y tener ambos paquetes de OpenCV instalados a la vez choca.
+mediapipe>=1.0
+numpy>=2.0
+PyQt5>=5.15
+
+# Emulación de teclado para avanzar/retroceder diapositivas (src/acciones).
+# evdev (UInput) es la vía principal en Linux; pynput es el respaldo multiplataforma.
+pynput>=1.8
+evdev>=2.0; sys_platform == "linux"
+
+# Pruebas automatizadas (pytest -q desde la raíz del repo).
+pytest>=8.0
+
+# Opcional: solo para graficar en src/calibracion/prueba_filtro.py.
+# matplotlib>=3.8
