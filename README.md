@@ -1,10 +1,47 @@
-# AIRE-TEL328
-AIRE es un proyecto que busca controlar presentaciones mediante gestos de la mano, usando una cámara web, OpenCV y MediaPipe.
+# AIRE — Apuntado e Interacción en Realidad Expandida
 
-# Bitácora
-https://1drv.ms/x/c/a8e7db61aaf97441/IQD1UBp_re1bR4c6AYehQb2hASoYoHRqZ1HH3LsWm26UQuU?e=ogDtgM
+AIRE controla una presentación (avanzar/retroceder diapositivas y mostrar un puntero láser
+virtual) usando solo gestos de una mano frente a una cámara web común. No requiere control
+remoto, mouse ni teclado durante la exposición.
 
-## Estado Hito 1 (OE1: control gestual básico con fondo blanco)
+Proyecto del curso TEL-328 (Procesamiento Digital de Imágenes, UTFSM, 2026-2). Equipo:
+Benjamín Abde, Fernanda Manríquez, Alonso Toro, Juan Pablo Prieto, Paulo Vargas.
+
+## Cómo funciona
+
+```
+Cámara → Captura → Landmarks de la mano → Reconocimiento de postura/barrido
+                                                      │
+                               ┌──────────────────────┼───────────────────────┐
+                               ▼                                              ▼
+                    Barrido lateral (RF1)                    Postura PUNTERO (RF2)
+                               │                                              │
+                               ▼                                              ▼
+                  Tecla de avance/retroceso              Homografía (RF3) + filtro One Euro
+                     al programa de presentación               │
+                                                                  ▼
+                                                  Puntero láser en ventana transparente
+```
+
+El pipeline usa OpenCV para capturar video y MediaPipe Hands (Tasks API) para obtener los
+21 puntos (*landmarks*) de la mano en tiempo real. A partir de esos puntos, reglas
+geométricas simples clasifican la postura (`PUNTERO`, `MANO_ABIERTA`, `REPOSO`) y detectan
+el barrido lateral. Una homografía calculada a partir de 4 esquinas marcadas a mano mapea
+la punta del índice a coordenadas de pantalla, que se estabilizan con un filtro One Euro
+antes de dibujar el puntero.
+
+Cada módulo vive en su propia carpeta bajo `src/`, con su propio README y pruebas:
+
+| Carpeta | Qué hace | Detalle |
+|---|---|---|
+| [`src/captura`](src/captura/Readme.md) | Captura de video y extracción de landmarks con MediaPipe | T1.1.1 |
+| [`src/gestos`](src/gestos/README.md) | Reconocimiento de postura, barrido lateral, máquina de estados | T1.2.1, T1.2.2, T1.4.1, T1.4.2 |
+| [`src/acciones`](src/acciones/README.md) | Envío de teclas y puntero en ventana transparente | T1.3.1, T1.3.2 |
+| [`src/calibracion`](src/calibracion/README.md) | Calibración de 4 esquinas, homografía, filtro de estabilización, integración T2.1.3 | T2.1.1–T2.2.3 |
+
+## Estado del proyecto
+
+### Hito 1 — OE1: control gestual básico con fondo blanco
 
 - [x] T1.1.1 Captura OpenCV + landmarks MediaPipe (Alonso)
 - [ ] T1.1.2 Videos de prueba con fondo blanco (Paulo), pendiente de confirmar, carpeta en OneDrive
@@ -16,3 +53,109 @@ https://1drv.ms/x/c/a8e7db61aaf97441/IQD1UBp_re1bR4c6AYehQb2hASoYoHRqZ1HH3LsWm26
 - [x] T1.4.2 Integración de punta a punta (Juan Pablo), issue #9
 
 Probado con cámara real y una presentación en pantalla completa: el barrido lateral mueve las diapositivas.
+
+### Hito 2 — OE2: puntero calibrado sobre la proyección
+
+- [x] T2.1.1 Homografía con 4 puntos sobre imagen estática (Benjamín)
+- [x] T2.1.2 Calibración de 4 esquinas con el mouse (Juan Pablo)
+- [x] T2.1.3 Punta del índice a la pantalla con homografía + puntero (Paulo)
+- [x] T2.2.1 Filtro de estabilización One Euro (Benjamín)
+- [ ] T2.2.2 Prueba en sala con proyector: medir temblor y retardo (Juan Pablo)
+- [x] T2.2.3 Integración en vivo del filtro + cámara + puntero (Paulo)
+
+Probado con cámara real: el puntero calibrado sigue el dedo índice sobre la proyección con
+oscilación menor a ±5 px en reposo (medido en escritorio). Falta la medición formal en sala
+con proyector (T2.2.2).
+
+La planificación completa, con responsables, fechas y % de avance, está en la bitácora
+(`docs/Bitácora-AIRE.xlsx`).
+
+## Instalación
+
+Requisitos: Linux o Windows, Python 3.12, [`uv`](https://docs.astral.sh/uv/) instalado, y una
+cámara web.
+
+```bash
+git clone git@github.com:whoampi/AIRE-TEL328.git
+cd AIRE-TEL328
+
+uv venv --python 3.12
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+uv pip install -r requirements.txt
+```
+
+**No instales `opencv-python`**: `mediapipe` ya trae `opencv-contrib-python` como
+dependencia, y tener ambos paquetes de OpenCV instalados a la vez provoca conflictos.
+
+### Modelo de MediaPipe
+
+El modelo de landmarks de mano no se versiona en el repo (pesa ~8 MB). Descárgalo y
+colócalo en `src/captura/hand_landmarker.task`:
+
+```bash
+curl -L -o src/captura/hand_landmarker.task \
+  https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
+```
+
+### Linux: envío de teclas y puntero transparente
+
+- El envío de teclas usa `python-evdev` (UInput), que inyecta a nivel de kernel y funciona
+  igual en Xorg y Wayland. Necesita el grupo `uinput` y una regla de udev; el paso a paso
+  completo está en [`src/acciones/README.md`](src/acciones/README.md), sección T1.3.1.
+  Si no está disponible (falta el paquete o el permiso), `keyboard_emulator.py` cae
+  automáticamente a `pynput` (bajo Wayland eso no llega a otras ventanas).
+- La ventana transparente del puntero (PyQt5) necesita la librería de sistema
+  `libxcb-xinerama0`: `sudo apt install libxcb-xinerama0`.
+- Bajo **Wayland** (revisa `echo $XDG_SESSION_TYPE`), PyQt5 cae a XWayland automáticamente;
+  si la ventana del puntero no abre, prueba con una sesión "Ubuntu en Xorg" desde la pantalla
+  de login.
+
+## Probar cada módulo
+
+Con el entorno activado (`source .venv/bin/activate`) y parado en la raíz del repo:
+
+```bash
+# Todas las pruebas automatizadas (no necesitan cámara ni pantalla)
+pytest -q
+
+# Captura + landmarks en vivo (T1.1.1)
+python src/captura/deteccion_mediapipe.py
+
+# Reconocimiento de postura y barrido, con cámara real (T1.2.1 / T1.2.2)
+python src/gestos/prueba_posturas.py
+python src/gestos/prueba_barrido.py
+
+# Demo de punta a punta del Hito 1: barrido mueve diapositivas de verdad (T1.4.2)
+python src/gestos/control_presentacion.py
+
+# Calibrar las 4 esquinas de la proyección (una vez por sala, genera calibracion.json)
+python src/calibracion/calibrar_esquinas.py --ancho 1920 --alto 1080 --camara 0
+
+# Puntero calibrado en vivo sobre la proyección (T2.1.3, requiere calibracion.json)
+python src/calibracion/puntero_calibrado.py --cam 0
+```
+
+Cada carpeta de `src/` tiene más scripts de prueba (`prueba_*.py`) y su propio README con
+el detalle de cada uno, además de evidencia (videos, capturas) en sus subcarpetas
+`evidencia/`.
+
+## Estructura del repo
+
+```
+src/
+  captura/      Captura de video y extracción de landmarks (MediaPipe Tasks)
+  gestos/       Reconocimiento de postura, barrido y máquina de estados
+  acciones/     Envío de teclas y puntero en ventana transparente
+  calibracion/  Calibración de 4 esquinas, homografía y filtro de estabilización
+tests/          Pruebas de integración entre módulos
+docs/           Bitácora del proyecto
+scripts/        (reservado para scripts auxiliares del equipo)
+```
+
+Los videos de prueba y modelos pesados no van en este repo: viven fuera, en carpetas
+compartidas del equipo (ver la bitácora para los links).
+
+## Equipo
+
+Benjamín Abde · Fernanda Manríquez · Alonso Toro · Juan Pablo Prieto · Paulo Vargas
