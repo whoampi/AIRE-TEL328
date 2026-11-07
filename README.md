@@ -7,6 +7,13 @@ remoto, mouse ni teclado durante la exposición.
 Proyecto del curso TEL-328 (Procesamiento Digital de Imágenes, UTFSM, 2026-2). Equipo:
 Benjamín Abde, Fernanda Manríquez, Alonso Toro, Juan Pablo Prieto, Paulo Vargas.
 
+## Bitácora
+
+https://1drv.ms/x/c/a8e7db61aaf97441/IQD1UBp_re1bR4c6AYehQb2hASoYoHRqZ1HH3LsWm26UQuU?e=ogDtgM
+
+Este es el link que compartimos con el ayudante para revisar el avance. La misma bitácora,
+como entrega versionada en cada hito, también queda en `docs/Bitácora-AIRE.xlsx`.
+
 ## Cómo funciona
 
 ```
