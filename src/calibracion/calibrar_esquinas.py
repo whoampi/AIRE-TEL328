@@ -70,14 +70,21 @@ def dibujar(imagen, puntos, calibrado):
         cv2.circle(salida, p, 7, (255, 255, 255), 1)
         texto = NOMBRES[i] if calibrado else str(i + 1)
         cv2.putText(salida, texto, (p[0] + 10, p[1] - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2, cv2.LINE_AA)
 
     if calibrado:
         ayuda = "Listo: s=guardar  z=deshacer  r=borrar  q=salir"
     else:
         ayuda = f"Marca las 4 esquinas de la proyeccion ({len(puntos)}/4)  z=deshacer  q=salir"
-    cv2.putText(salida, ayuda, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 3)
-    cv2.putText(salida, ayuda, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+    # Banda de fondo solida en vez de un contorno negro grueso: con FONT_HERSHEY_SIMPLEX
+    # a esta escala, un trazo negro mas grueso que el blanco funde letras contiguas entre
+    # si y el texto queda ilegible. La banda se lee igual con cualquier fondo de camara.
+    fuente, escala, grosor = cv2.FONT_HERSHEY_SIMPLEX, 0.6, 1
+    (ancho_texto, alto_texto), base = cv2.getTextSize(ayuda, fuente, escala, grosor)
+    x, y = 10, 25
+    cv2.rectangle(salida, (x - 5, y - alto_texto - 7), (x + ancho_texto + 5, y + base + 4),
+                  (0, 0, 0), -1)
+    cv2.putText(salida, ayuda, (x, y), fuente, escala, (255, 255, 255), grosor, cv2.LINE_AA)
     return salida
 
 
