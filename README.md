@@ -11,7 +11,7 @@ Benjamín Abde, Fernanda Manríquez, Alonso Toro, Juan Pablo Prieto, Paulo Varga
 
 https://1drv.ms/x/c/a8e7db61aaf97441/IQD1UBp_re1bR4c6AYehQb2hASoYoHRqZ1HH3LsWm26UQuU?e=ogDtgM
 
-Este es el link que compartimos con el ayudante para revisar el avance: responsables, fechas,
+Este es el link que compartimos para revisar el avance: responsables, fechas,
 % de logro y los enlaces a la evidencia de cada tarea.
 
 ## Cómo funciona
