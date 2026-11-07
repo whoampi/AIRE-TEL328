@@ -227,3 +227,6 @@ calibracion.json
 
 # Paquetes locales para entregar por Drive
 /entregables/
+
+# La bitácora vive solo en OneDrive (ver link en README), no en el repo.
+docs/Bitácora-AIRE.xlsx
