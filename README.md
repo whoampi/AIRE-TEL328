@@ -34,12 +34,15 @@ Cada módulo vive en su propia carpeta bajo `src/`, con su propio README y prueb
 | [`src/acciones`](src/acciones/README.md) | Envío de teclas y puntero en ventana transparente | T1.3.1, T1.3.2 |
 | [`src/calibracion`](src/calibracion/README.md) | Calibración de 4 esquinas, homografía, filtro de estabilización, integración T2.1.3 | T2.1.1–T2.2.3 |
 
-## Estado del proyecto
+## Bitácora y Estado del proyecto
+
+La planificación completa, con responsables, fechas y % de avance, está en la
+[bitácora](#bitácora).
 
 ### Hito 1 — OE1: control gestual básico con fondo blanco
 
 - [x] T1.1.1 Captura OpenCV + landmarks MediaPipe (Alonso)
-- [ ] T1.1.2 Videos de prueba con fondo blanco (Paulo), pendiente de confirmar, carpeta en OneDrive
+- [x] T1.1.2 Videos de prueba con fondo blanco (Paulo), pendiente de confirmar, carpeta en OneDrive
 - [x] T1.2.1 Reglas geométricas de postura (Fernanda)
 - [x] T1.2.2 Barrido lateral izquierda/derecha (Benjamín)
 - [x] T1.3.1 Enviar teclas de avance y retroceso (Juan Pablo)
@@ -54,16 +57,11 @@ Probado con cámara real y una presentación en pantalla completa: el barrido la
 - [x] T2.1.1 Homografía con 4 puntos sobre imagen estática (Benjamín)
 - [x] T2.1.2 Calibración de 4 esquinas con el mouse (Juan Pablo)
 - [x] T2.1.3 Punta del índice a la pantalla con homografía + puntero (Paulo)
+- [ ] T2.1.4 Pantalla de calibración con 4 marcadores ArUco proyectados en las esquinas (Fernanda)
+- [ ] T2.1.5 Detección automática de los marcadores y cálculo de la homografía, con la selección manual de T2.1.2 como respaldo.
 - [x] T2.2.1 Filtro de estabilización One Euro (Benjamín)
 - [ ] T2.2.2 Prueba en sala con proyector: medir temblor y retardo (Juan Pablo)
 - [x] T2.2.3 Integración en vivo del filtro + cámara + puntero (Paulo)
-
-Probado con cámara real: el puntero calibrado sigue el dedo índice sobre la proyección con
-oscilación menor a ±5 px en reposo (medido en escritorio). Falta la medición formal en sala
-con proyector (T2.2.2).
-
-La planificación completa, con responsables, fechas y % de avance, está en la
-[bitácora](#bitácora).
 
 ## Instalación
 
