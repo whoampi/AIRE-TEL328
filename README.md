@@ -16,19 +16,7 @@ Este es el link que compartimos para revisar el avance: responsables, fechas,
 
 ## Cómo funciona
 
-```
-Cámara → Captura → Landmarks de la mano → Reconocimiento de postura/barrido
-                                                      │
-                               ┌──────────────────────┼───────────────────────┐
-                               ▼                                              ▼
-                    Barrido lateral (RF1)                    Postura PUNTERO (RF2)
-                               │                                              │
-                               ▼                                              ▼
-                  Tecla de avance/retroceso              Homografía (RF3) + filtro One Euro
-                     al programa de presentación               │
-                                                                  ▼
-                                                  Puntero láser en ventana transparente
-```
+![Diagrama de bloques de AIRE: cámara → captura → landmarks → reconocimiento de postura y barrido, que se bifurca en cambio de diapositiva (RF1) y puntero láser virtual (RF2 + RF3)](docs/aire-diagrama-bloques.svg)
 
 El pipeline usa OpenCV para capturar video y MediaPipe Hands (Tasks API) para obtener los
 21 puntos (*landmarks*) de la mano en tiempo real. A partir de esos puntos, reglas
@@ -156,6 +144,7 @@ src/
   acciones/     Envío de teclas y puntero en ventana transparente
   calibracion/  Calibración de 4 esquinas, homografía y filtro de estabilización
 tests/          Pruebas de integración entre módulos
+docs/           Diagrama de bloques (el resto de la documentación vive en el link de OneDrive)
 scripts/        (reservado para scripts auxiliares del equipo)
 ```
 
