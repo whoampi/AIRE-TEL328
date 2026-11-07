@@ -11,8 +11,8 @@ Benjamín Abde, Fernanda Manríquez, Alonso Toro, Juan Pablo Prieto, Paulo Varga
 
 https://1drv.ms/x/c/a8e7db61aaf97441/IQD1UBp_re1bR4c6AYehQb2hASoYoHRqZ1HH3LsWm26UQuU?e=ogDtgM
 
-Este es el link que compartimos con el ayudante para revisar el avance. La misma bitácora,
-como entrega versionada en cada hito, también queda en `docs/Bitácora-AIRE.xlsx`.
+Este es el link que compartimos con el ayudante para revisar el avance: responsables, fechas,
+% de logro y los enlaces a la evidencia de cada tarea.
 
 ## Cómo funciona
 
@@ -74,8 +74,8 @@ Probado con cámara real: el puntero calibrado sigue el dedo índice sobre la pr
 oscilación menor a ±5 px en reposo (medido en escritorio). Falta la medición formal en sala
 con proyector (T2.2.2).
 
-La planificación completa, con responsables, fechas y % de avance, está en la bitácora
-(`docs/Bitácora-AIRE.xlsx`).
+La planificación completa, con responsables, fechas y % de avance, está en la
+[bitácora](#bitácora).
 
 ## Instalación
 
@@ -156,7 +156,6 @@ src/
   acciones/     Envío de teclas y puntero en ventana transparente
   calibracion/  Calibración de 4 esquinas, homografía y filtro de estabilización
 tests/          Pruebas de integración entre módulos
-docs/           Bitácora del proyecto
 scripts/        (reservado para scripts auxiliares del equipo)
 ```
 
