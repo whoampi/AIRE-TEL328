@@ -333,10 +333,6 @@ def ejecutar_grabador(indice_cam=None, resolucion=(1280, 720), fps_objetivo=30, 
                 cv2.putText(frame_vista, guia, (15, h_v - 12),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (220, 220, 220), 1, cv2.LINE_AA)
 
-            # Transmitir al servidor web si está activo
-            if servidor_web is not None:
-                servidor_web.actualizar_frame(frame_vista)
-
             # Mostrar en ventana gráfica nativa si está disponible
             tecla = -1
             if modo_gui:
