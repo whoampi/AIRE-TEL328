@@ -58,7 +58,7 @@ Probado con cámara real y una presentación en pantalla completa: el barrido la
 - [x] T2.1.2 Calibración de 4 esquinas con el mouse (Juan Pablo)
 - [x] T2.1.3 Punta del índice a la pantalla con homografía + puntero (Paulo)
 - [ ] T2.1.4 Pantalla de calibración con 4 marcadores ArUco proyectados en las esquinas (Fernanda)
-- [ ] T2.1.5 Detección automática de los marcadores y cálculo de la homografía, con la selección manual de T2.1.2 como respaldo.
+- [x] T2.1.5 Detección automática de los marcadores y cálculo de la homografía, con la selección manual de T2.1.2 como respaldo (Alonso)
 - [x] T2.2.1 Filtro de estabilización One Euro (Benjamín)
 - [ ] T2.2.2 Prueba en sala con proyector: medir temblor y retardo (Juan Pablo)
 - [x] T2.2.3 Integración en vivo del filtro + cámara + puntero (Paulo)

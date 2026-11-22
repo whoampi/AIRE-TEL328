@@ -222,3 +222,48 @@ x_pantalla, y_pantalla = calib.transform_point(*mano.punta_indice)  # en píxele
 ```
 
 Pruebas: `python -m pytest tests/test_homography.py`
+
+---
+
+## T2.1.5: Detección automática de marcadores ArUco y respaldo manual
+
+**Responsable:** Alonso Toro
+
+### Qué se hizo
+
+1. **Detección automática de ArUco (`calibrar_aruco.py`):**
+   - Usa `cv2.aruco.ArucoDetector` sobre el frame de la cámara (o una imagen fija) para detectar los 4 marcadores en las esquinas de la proyección.
+   - Toma la esquina exterior de cada marcador según su ID en orden horario (`[Sup. Izq, Sup. Der, Inf. Der, Inf. Izq]`) para cubrir exactamente el área proyectada.
+2. **Cálculo de homografía (`HomographyCalibrator`):**
+   - Pasa los 4 puntos detectados a `HomographyCalibrator` (`homography.py`, T2.1.1) para calcular la matriz `H` (3×3) cámara → pantalla (`1920×1080` por defecto) y guardarla en `calibracion.json`.
+3. **Respaldo manual (T2.1.2):**
+   - Si no se detectan los 4 marcadores (por oclusión, luz o porque la proyección no los tiene), o si en vivo se presiona `m`, el flujo cae automáticamente a `calibrar_esquinas.py` (T2.1.2) para marcar las 4 esquinas con el mouse.
+4. **Demo visual e interacción (`demo_t2_1_5.py` y `ajustar_esquinas.py`):**
+   - Interfaz en PyQt5 para probar sobre `imagenes_pruebas/`: al presionar **"Calibrar"** detecta los 4 ArUco (o activa el respaldo manual), dibuja el cuadrilátero de la homografía, permite **arrastrar cada esquina con el mouse** y muestra la matriz `H` (3×3) actualizándose en tiempo real.
+5. **Pruebas unitarias (`tests/test_calibrar_aruco.py`):**
+   - Valida la detección de 4 marcadores sintéticos, el cálculo de `H` y que retorne `None` cuando falta algún marcador.
+
+### Supuestos (pendiente T2.1.4)
+
+- Queda pendiente la tarea **T2.1.4** (pantalla de calibración con 4 marcadores ArUco proyectados).
+- Para el desarrollo y las pruebas en `imagenes_pruebas/` se asume que la pantalla proyecta **4 marcadores ArUco** del diccionario `DICT_4X4_50` con los IDs **`0, 1, 2, 3`** en orden horario: `[Sup. Izq, Sup. Der, Inf. Der, Inf. Izq]` (configurables mediante `--diccionario` y `--ids`).
+
+### Archivos
+
+- [`calibrar_aruco.py`](./calibrar_aruco.py): detección automática en vivo desde cámara o sobre imagen fija, cálculo de homografía y respaldo manual T2.1.2.
+- [`demo_t2_1_5.py`](./demo_t2_1_5.py): interfaz visual en PyQt5 para probar sobre `imagenes_pruebas/`, visualizar el polígono de homografía, ajustar esquinas arrastrando con el mouse y ver la matriz `H` (3×3) en tiempo real.
+- [`ajustar_esquinas.py`](./ajustar_esquinas.py): editor ligero en OpenCV para arrastrar las 4 esquinas sobre una imagen.
+- [`tests/test_calibrar_aruco.py`](../../tests/test_calibrar_aruco.py): pruebas unitarias con marcadores ArUco sintéticos.
+
+### Ejecución
+
+```bash
+# Calibración automática en vivo (presiona 'm' para respaldo manual T2.1.2)
+python3 src/calibracion/calibrar_aruco.py
+
+# Demo visual con imágenes de prueba y matriz H en vivo
+python3 src/calibracion/demo_t2_1_5.py
+
+# Pruebas unitarias
+python3 -m unittest tests/test_calibrar_aruco.py -v
+```
