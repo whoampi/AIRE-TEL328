@@ -267,3 +267,69 @@ python3 src/calibracion/demo_t2_1_5.py
 # Pruebas unitarias
 python3 -m unittest tests/test_calibrar_aruco.py -v
 ```
+
+
+---
+
+## T2.2.3: Integrar el filtro en vivo con la cámara, la postura de puntero y la ventana transparente
+
+**Responsable:** Benjamín Abde
+
+### 1. Descripción
+
+Esta tarea integra en tiempo real la captura de video (`modulo1_cap.py`), la extracción de landmarks (`extraccion_landmarks.py`), el reconocimiento de la postura `PUNTERO` (`reconocimiento_posturas.py`), el filtro adaptativo `FiltroOneEuro2D` (`filtro_one_euro.py`) y el despliegue del láser sobre la ventana transparente *click-through* (`puntero_virtual.py`).
+
+Si existe una calibración proyectiva válida (`calibracion.json`) para la resolución activa, proyecta las coordenadas mediante homografía; en caso contrario, aplica automáticamente el mapeo proporcional con espejo horizontal para operar en cualquier monitor.
+
+### 2. Archivos implementados
+
+| Archivo | Descripción |
+|---|---|
+| `integracion_filtro_vivo.py` | Implementa `IntegradorPunteroEnVivo` y el bucle en vivo con panel comparativo (crudo vs One Euro), control del overlay transparente y exportación sincronizada de `.mp4` y `.csv`. |
+| `../../tests/test_t2_2_3_y_t3_2_1.py` | Pruebas automatizadas de confirmación de postura `PUNTERO`, atenuación de oscilaciones y ocultamiento inmediato al pasar a `REPOSO`. |
+| `evidencia/T2_2_3/video_corto_T2_2_3.mp4` | Video corto demostrativo en vivo (apuntado fijo, desplazamiento continuo y ocultamiento/reactivación en reposo). |
+| `evidencia/T2_2_3/registro_en_vivo_T2_2_3.csv` | Registro cuantitativo cuadro a cuadro de 346 muestras capturadas en tiempo real. |
+| `evidencia/T2_2_3/captura_T2_2_3_en_vivo.png` | Gráfica generada desde el CSV real comparando coordenadas crudas vs filtradas y estado de visibilidad del overlay. |
+
+### 3. Funcionamiento
+
+| Condición en vivo | Comportamiento del integrador y overlay |
+|---|---|
+| Postura `PUNTERO` confirmada ($\ge 2$ cuadros consecutivos) | Proyecta `mano.punta_indice` a pantalla, filtra con `FiltroOneEuro2D` (`min_cutoff=1.2`, `beta=0.015`) y muestra/mueve `PunteroVirtual`. |
+| Cambio a `REPOSO`, `MANO_ABIERTA` o ausencia de mano | Oculta inmediatamente el láser de la ventana transparente y reinicia el estado interno del filtro para no arrastrar posiciones previas. |
+| Pausa de captura $> 0.25\text{ s}$ o cambio de mano | Reinicia el estabilizador y apaga el cursor por seguridad. |
+
+### 4. Integración
+
+1. `modulo1_cap.py` $\rightarrow$ entrega `PaqueteFotograma` a 30 FPS sin bloqueo.
+2. `extraccion_landmarks.py` $\rightarrow$ detecta `DatosMano` y extrae `punta_indice` (Landmark 8).
+3. `reconocimiento_posturas.py` $\rightarrow$ clasifica `PUNTERO`, `MANO_ABIERTA`, `REPOSO` o `TRANSICION`.
+4. `integracion_filtro_vivo.py` $\rightarrow$ aplica homografía/mapeo + `EstabilizadorPuntero` (`FiltroOneEuro2D`).
+5. `puntero_virtual.py` $\rightarrow$ dibuja el haz láser sobre la ventana transparente sin interceptar clics.
+
+### 5. Ejecución
+
+```bash
+# Modo guiado automático (15 segundos -> exporta video corto MP4 + CSV)
+python src/calibracion/integracion_filtro_vivo.py --auto
+
+# Modo interactivo libre (R: grabar/detener, F: filtro ON/OFF, E: marcar quieto, Q: salir)
+python src/calibracion/integracion_filtro_vivo.py
+```
+
+### 6. Pruebas y resultados en vivo
+
+En la sesión experimental registrada en [`evidencia/T2_2_3/registro_en_vivo_T2_2_3.csv`](./evidencia/T2_2_3/registro_en_vivo_T2_2_3.csv) se obtuvieron las siguientes métricas:
+
+| Métrica medida en vivo | Valor obtenido | Criterio evaluado |
+|---|---|---|
+| **Muestras totales registradas** | `346` fotogramas (~15 s) | Flujo continuo en tiempo real |
+| **Cuadros con puntero transparente activo** | `249` visibles / `97` ocultos en `REPOSO` | Encendido en `PUNTERO` y apagado limpio en `REPOSO` |
+| **Tiempo medio de procesamiento por cuadro** | **`22.81 ms`** | **Cumple RNF1 ($< 100\text{ ms}$)** |
+| **Corrección media instantánea $\|\mathbf{p}_{\text{crudo}} - \mathbf{p}_{1€}\|$** | `6.99 px` | Supresión de temblor sin retraso perceptible |
+
+### 7. Evidencia y estado de la tarea
+
+**T2.2.3 — Implementada y validada en vivo (Código + video corto + CSV).**
+
+Toda la evidencia se encuentra en [`src/calibracion/evidencia/T2_2_3/`](./evidencia/T2_2_3/).
