@@ -30,9 +30,9 @@ Cada módulo vive en su propia carpeta bajo `src/`, con su propio README y prueb
 | Carpeta | Qué hace | Detalle |
 |---|---|---|
 | [`src/captura`](src/captura/Readme.md) | Captura de video y extracción de landmarks con MediaPipe | T1.1.1 |
-| [`src/gestos`](src/gestos/README.md) | Reconocimiento de postura, barrido lateral, máquina de estados | T1.2.1, T1.2.2, T1.4.1, T1.4.2 |
+| [`src/gestos`](src/gestos/README.md) | Reconocimiento de postura, barrido lateral, máquina de estados y evaluación RF4 | T1.2.1, T1.2.2, T1.4.1, T1.4.2, T3.2.1 |
 | [`src/acciones`](src/acciones/README.md) | Envío de teclas y puntero en ventana transparente | T1.3.1, T1.3.2 |
-| [`src/calibracion`](src/calibracion/README.md) | Calibración de 4 esquinas, homografía, filtro de estabilización, integración T2.1.3 | T2.1.1–T2.2.3 |
+| [`src/calibracion`](src/calibracion/README.md) | Calibración de 4 esquinas, homografía, filtro de estabilización e integración en vivo | T2.1.1–T2.2.3 |
 
 ## Bitácora y Estado del proyecto
 
@@ -54,14 +54,21 @@ Probado con cámara real y una presentación en pantalla completa: el barrido la
 
 ### Hito 2 — OE2: puntero calibrado sobre la proyección
 
-- [x] T2.1.1 Homografía con 4 puntos sobre imagen estática (Benjamín)
+- [x] T2.1.1 Estabilización del puntero en vivo (Paulo)
 - [x] T2.1.2 Calibración de 4 esquinas con el mouse (Juan Pablo)
 - [x] T2.1.3 Punta del índice a la pantalla con homografía + puntero (Paulo)
 - [ ] T2.1.4 Pantalla de calibración con 4 marcadores ArUco proyectados en las esquinas (Fernanda)
 - [x] T2.1.5 Detección automática de los marcadores y cálculo de la homografía, con la selección manual de T2.1.2 como respaldo (Alonso)
 - [x] T2.2.1 Filtro de estabilización One Euro (Benjamín)
 - [ ] T2.2.2 Prueba en sala con proyector: medir temblor y retardo (Juan Pablo)
-- [x] T2.2.3 Integración en vivo del filtro + cámara + puntero (Paulo)
+- [x] T2.2.3 Integración en vivo del filtro + cámara + postura de puntero + ventana transparente (Benjamín)
+
+### Hito 3 — OE3: detección del presentador con movimiento de fondo
+
+- [ ] T3.1.1 Lectura desde archivo de video y set de videos de prueba (Paulo)
+- [ ] T3.1.2 Identificar al expositor con gesto de inicio en RF4 y seguir su posición (Alonso)
+- [ ] T3.1.3 Descartar las manos de otras personas en posturas, barrido y puntero (Fernanda)
+- [x] T3.2.1 Pruebas con una a tres personas moviéndose al fondo, midiendo el criterio de RF4 (Benjamín)
 
 ## Instalación
 
@@ -127,6 +134,12 @@ python src/calibracion/calibrar_esquinas.py --ancho 1920 --alto 1080 --camara 0
 
 # Puntero calibrado en vivo sobre la proyección (T2.1.3, requiere calibracion.json)
 python src/calibracion/puntero_calibrado.py --cam 0
+
+# Filtro One Euro integrado en vivo con postura de puntero y ventana transparente (T2.2.3)
+python src/calibracion/integracion_filtro_vivo.py
+
+# Evaluación de seguimiento del expositor (RF4) con personas moviéndose al fondo (T3.2.1)
+python src/gestos/evaluar_rf4_fondo.py --personas 3 --duracion 14
 ```
 
 Cada carpeta de `src/` tiene más scripts de prueba (`prueba_*.py`) y su propio README con
@@ -138,7 +151,7 @@ el detalle de cada uno, además de evidencia (videos, capturas) en sus subcarpet
 ```
 src/
   captura/      Captura de video y extracción de landmarks (MediaPipe Tasks)
-  gestos/       Reconocimiento de postura, barrido y máquina de estados
+  gestos/       Reconocimiento de postura, barrido, máquina de estados y seguimiento RF4
   acciones/     Envío de teclas y puntero en ventana transparente
   calibracion/  Calibración de 4 esquinas, homografía y filtro de estabilización
 tests/          Pruebas de integración entre módulos

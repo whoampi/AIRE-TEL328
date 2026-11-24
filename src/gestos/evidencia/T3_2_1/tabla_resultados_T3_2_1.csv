@@ -1,0 +1,2 @@
+escenario,personas_fondo,duracion_s,cuadros_totales,cuadros_expositor,retencion_expositor_pct,max_manos_escena,detecciones_fondo_descartadas,tasa_descarte_fondo_pct,saltos_foco_hijacks,falsos_positivos_fondo,gestos_expositor_validos,latencia_media_ms,cumple_rf4,archivo_video
+Escena multiusuario (3 pers. fondo),3,14.1,100,98,98.0,6,261,100.0,0,0,1,133.4,CUMPLE,video_T3_2_1_3_personas_fondo.mp4
