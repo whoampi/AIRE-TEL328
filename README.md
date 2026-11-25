@@ -29,7 +29,7 @@ Cada módulo vive en su propia carpeta bajo `src/`, con su propio README y prueb
 
 | Carpeta | Qué hace | Detalle |
 |---|---|---|
-| [`src/captura`](src/captura/Readme.md) | Captura de video y extracción de landmarks con MediaPipe | T1.1.1 |
+| [`src/captura`](src/captura/Readme.md) | Captura de video, extracción de landmarks (MediaPipe) y seguimiento del expositor (RF4) | T1.1.1, T3.1.2 |
 | [`src/gestos`](src/gestos/README.md) | Reconocimiento de postura, barrido lateral, máquina de estados y evaluación RF4 | T1.2.1, T1.2.2, T1.4.1, T1.4.2, T3.2.1 |
 | [`src/acciones`](src/acciones/README.md) | Envío de teclas y puntero en ventana transparente | T1.3.1, T1.3.2 |
 | [`src/calibracion`](src/calibracion/README.md) | Calibración de 4 esquinas, homografía, filtro de estabilización e integración en vivo | T2.1.1–T2.2.3 |
@@ -66,7 +66,7 @@ Probado con cámara real y una presentación en pantalla completa: el barrido la
 ### Hito 3 — OE3: detección del presentador con movimiento de fondo
 
 - [ ] T3.1.1 Lectura desde archivo de video y set de videos de prueba (Paulo)
-- [ ] T3.1.2 Identificar al expositor con gesto de inicio en RF4 y seguir su posición (Alonso)
+- [x] T3.1.2 Identificar al expositor con gesto de inicio en RF4 y seguir su posición (Alonso)
 - [ ] T3.1.3 Descartar las manos de otras personas en posturas, barrido y puntero (Fernanda)
 - [x] T3.2.1 Pruebas con una a tres personas moviéndose al fondo, midiendo el criterio de RF4 (Benjamín)
 

@@ -134,3 +134,90 @@ python3 deteccion_mediapipe.py
 demo: https://www.youtube.com/watch?v=pORqP2CYIaE
 
 ---
+
+## T3.1.2: Detección y Seguimiento del Expositor (RF4)
+
+**Responsable:** Alonso Toro  
+**Objetivo:** Entre todas las personas frente a la cámara (a **4–6 metros** de distancia), identificar al expositor mediante el gesto de inicio definido en **RF4** (palma abierta arriba sostenida) y seguir su posición aunque baje la mano, camine o se cruce con otras personas, entregando únicamente **sus manos** (`res.manos_expositor`) para que el resto del pipeline (posturas, barrido y puntero) descarte a los demás.
+
+### Arquitectura Modular
+
+```mermaid
+flowchart TD
+    IN["Cámara (modulo1_cap.py) o Video"] --> POSE["DetectorPersonas (deteccion_personas.py)\nMediaPipe Pose multi-persona + zoom/mosaico"]
+    POSE -->|"List[DatosPersona]"| CROP["DetectorManosRecorte (deteccion_personas.py)\nRecorte ampliado a 256px por muñeca"]
+    POSE -->|"List[DatosPersona]"| TRACK["SeguidorExpositor (seguimiento_expositor.py)\nKalman + Histograma HSV + Gesto RF4"]
+    CROP -->|"List[DatosMano]"| TRACK
+    TRACK -->|"ResultadoSeguimiento"| OUT["expositor, posicion, manos_expositor"]
+    OUT --> GESTOS["Módulo Gestos / Puntero (Fernanda / Paulo)"]
+```
+
+### Archivos de esta etapa
+
+| Archivo | Rol |
+| :--- | :--- |
+| [`seguimiento_expositor.py`](./seguimiento_expositor.py) | Lógica pura de identificación RF4 y seguimiento multi-persona (sin depender de MediaPipe; testeable en frío). |
+| [`deteccion_personas.py`](./deteccion_personas.py) | Adaptadores MediaPipe para 4–6 m: `DetectorPersonas` (Pose multi-persona con zoom/mosaico) y `DetectorManosRecorte` (Hands en recorte ampliado de la muñeca a 256 px). |
+| [`prueba_expositor.py`](./prueba_expositor.py) | Script demostrativo en vivo (cámara o `--video`), con panel lateral de estado de la mano del expositor y grabación de evidencia (`--grabar`). |
+| [`tests/test_seguimiento_expositor.py`](../../tests/test_seguimiento_expositor.py) | 13 pruebas unitarias que validan identificación RF4, tolerancia a cortes, cruces, oclusión, re-identificación por apariencia y filtrado exclusivo de `manos_expositor`. |
+
+### Cómo funciona (pensado para 4–6 metros)
+
+1. **Seguimiento por cuerpo, no solo por mano:** MediaPipe Pose detecta hombros, caderas y muñecas (`DatosPersona`), por lo que la posición del expositor se mantiene aunque baje la mano al hablar.
+2. **Escala invariante a la distancia:** Todas las distancias y compuertas de asociación se expresan en unidades de **ancho de hombros** (`escala`), funcionando igual de cerca o a 4–6 metros.
+3. **Recorte ampliado de muñecas (`DetectorManosRecorte`):** A 5 metros una mano mide ~20–40 px; recortando la región prolongada del antebrazo y escalándola a `256 px`, MediaPipe Hands clasifica los dedos y entrega un `DatosMano` estándar en coordenadas del frame completo.
+4. **Máquina de estados del seguimiento (`EstadoSeguimiento`):**
+   - **`BUSCANDO`**: evalúa en paralelo a cada persona detectada; quien mantenga brazo arriba + palma abierta durante `duracion_inicio_s` (`5.0 s` por defecto, configurable con `--segundos`) pasa a ser el expositor. Se toleran cortes breves (`tolerancia_interrupcion_s = 0.8 s`).
+   - **`SIGUIENDO`**: sigue al expositor con un **filtro de Kalman** (posición + velocidad) + **histograma HSV del torso** (ropa), y devuelve solo sus manos en `res.manos_expositor`.
+   - **`OCLUIDO`** (hasta `3.5 s`): si alguien lo tapa o sale brevemente, predice su posición con Kalman y solo re-engancha si reaparece cerca y con apariencia compatible (`umbral_apariencia = 0.30`).
+   - **`REIDENTIFICANDO`** (hasta `15.0 s`): si llevó más tiempo perdido, solo re-engancha con una pista **nueva** (que no existía mientras el expositor estaba visible) cuya ropa coincida de forma sostenida. Pasado ese tiempo vuelve a `BUSCANDO`.
+
+### Modelo de MediaPipe Pose requerido
+
+El modelo no se versiona en Git (~9 MB). Descárgalo en `src/captura/pose_landmarker_full.task`:
+
+```bash
+curl -L -o src/captura/pose_landmarker_full.task \
+  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+```
+
+### Cómo importarlo desde otros módulos (integración con Gestos / Puntero)
+
+```python
+from deteccion_personas import DetectorManosRecorte, DetectorPersonas, ampliar_caja, fusionar_manos
+from seguimiento_expositor import EstadoSeguimiento, SeguidorExpositor
+
+det_personas = DetectorPersonas(max_personas=4)
+det_manos = DetectorManosRecorte()
+seguidor = SeguidorExpositor(duracion_inicio_s=5.0)
+
+# En cada frame BGR:
+previo = seguidor.ultimo_resultado
+zoom = [ampliar_caja(previo.caja, 1.6)] if previo.caja is not None else []
+personas = det_personas.detectar(frame_bgr, regiones_zoom=zoom)
+
+manos = []
+for j, lado in seguidor.munecas_de_interes(personas, max_recortes=2):
+    m = det_manos.detectar(frame_bgr, personas[j], lado)
+    if m is not None:
+        manos = fusionar_manos(manos, [m])
+
+res = seguidor.actualizar(personas, manos, timestamp=t, frame_bgr=frame_bgr)
+
+# Consumo seguro para posturas, barrido y puntero (solo manos del expositor):
+if res.estado == EstadoSeguimiento.SIGUIENDO and res.manos_expositor:
+    mano_expositor = res.manos_expositor[0]  # DatosMano estándar
+```
+
+### Ejecución y pruebas
+
+```bash
+# Demo en vivo con cámara (teclas: 'r' reiniciar, 'q'/Esc salir)
+python3 src/captura/prueba_expositor.py
+
+# Demo sobre archivo de video o grabando evidencia anotada
+python3 src/captura/prueba_expositor.py --video sala.mp4 --mosaico --grabar evidencia_rf4.mp4
+
+# Pruebas unitarias (no requieren cámara ni modelos de MediaPipe)
+python3 -m unittest tests/test_seguimiento_expositor.py -v
+```

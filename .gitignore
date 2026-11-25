@@ -230,3 +230,6 @@ calibracion.json
 
 # La bitácora vive solo en OneDrive (ver link en README), no en el repo.
 docs/Bitácora-AIRE.xlsx
+
+# Modelo pesado de MediaPipe Pose (se descarga con curl, ver src/captura/Readme.md)
+src/captura/pose_landmarker_full.task
