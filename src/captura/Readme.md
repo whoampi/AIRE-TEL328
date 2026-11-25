@@ -135,7 +135,7 @@ demo: https://www.youtube.com/watch?v=pORqP2CYIaE
 
 ---
 
-## Detección y Seguimiento del Expositor (RF4)
+## T3.1.2: Detección y Seguimiento del Expositor (RF4)
 
 **Responsable:** Alonso Toro  
 **Objetivo:** Entre todas las personas frente a la cámara (a **4–6 metros** de distancia), identificar al expositor mediante el gesto de inicio definido en **RF4** (palma abierta arriba sostenida) y seguir su posición aunque baje la mano, camine o se cruce con otras personas, entregando únicamente **sus manos** (`res.manos_expositor`) para que el resto del pipeline (posturas, barrido y puntero) descarte a los demás.
