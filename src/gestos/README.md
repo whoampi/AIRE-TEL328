@@ -293,3 +293,60 @@ Se desarrolló una máquina de estados que integra el reconocimiento de posturas
 - Realizar pruebas adicionales de estabilidad, seguridad y rendimiento.
 
 La implementación actual constituye una base funcional para la posterior integración del sistema AIRE.
+
+
+---
+
+## T3.2.1: Pruebas con una a tres personas moviéndose al fondo, midiendo el criterio de RF4
+
+**Responsable:** Benjamín Abde
+
+### 1. Descripción
+
+Esta tarea implementa y evalúa el aislamiento y seguimiento continuo del expositor principal frente a escenas con personas caminando y gesticulando al fondo, verificando cuantitativamente el cumplimiento de **RF4 (Seguimiento del Expositor)** y **RNF3 (Robustez ante manos secundarias)**.
+
+### 2. Archivos implementados
+
+| Archivo | Descripción |
+|---|---|
+| `seguimiento_expositor_rf4.py` | Implementa `SeguimientoExpositorRF4` mediante enganche gestual en primer plano, coherencia cinemática espacial, consistencia de profundidad aparente (`radio_palma`) y ventana de memoria del expositor. |
+| `evaluar_rf4_fondo.py` | Herramienta de evaluación en vivo o sobre videos grabados (`max_manos=8`), que renderiza los videos con etiquetas diferenciadas (`EXPOSITOR ACTIVO` vs `FONDO DESCARTADO`) y genera la Tabla de Resultados. |
+| `../../tests/test_t2_2_3_y_t3_2_1.py` | Pruebas automatizadas validando retención del expositor y bloqueo de hasta 3 distractores simultáneos cruzando por detrás. |
+| `evidencia/T3_2_1/video_T3_2_1_3_personas_fondo.mp4` | Video anotado de prueba en escena real con múltiples personas moviéndose al fondo. |
+| `evidencia/T3_2_1/tabla_resultados_T3_2_1.*` | Tabla consolidada de métricas RF4 exportada en `.csv`, `.md` y `.png`. |
+
+### 3. Funcionamiento del criterio RF4
+
+| Etapa | Mecanismo implementado | Efecto |
+|---|---|---|
+| **Enganche inicial** | Exige postura intencional (`MANO_ABIERTA` o `PUNTERO`) y tamaño aparente de primer plano (`radio_palma >= 22 px`) durante 3 cuadros consecutivos. | Evita enganchar manos pequeñas de personas lejanas al iniciar. |
+| **Seguimiento continuo** | Asocia la mano del expositor combinando distancia euclidiana al centroide previo y razón de escala aparente ($\ge 50\%$ del radio de referencia). | Impide que una persona que cruza por detrás en la misma coordenada $(x, y)$ robe el foco. |
+| **Memoria temporal** | Conserva la zona base del expositor durante `3.5 s` si baja momentáneamente el brazo. | Bloquea manos del fondo mientras el expositor habla sin gesticular. |
+
+### 4. Integración
+
+1. `extraccion_landmarks.py` (`max_manos=8`) $\rightarrow$ detecta todas las manos presentes en la escena.
+2. `seguimiento_expositor_rf4.py` $\rightarrow$ separa `mano_expositor` y bloquea `manos_descartadas`.
+3. `reconocimiento_posturas.py` + `deteccion_barrido.py` + `maquina_estados.py` $\rightarrow$ procesan exclusivamente las acciones del expositor.
+
+### 5. Ejecución
+
+```bash
+# Prueba en vivo con cámara web (indicando cantidad de personas al fondo)
+python src/gestos/evaluar_rf4_fondo.py --personas 3 --duracion 14
+
+# Procesamiento de un video grabado con celular o cámara
+python src/gestos/evaluar_rf4_fondo.py --video ruta_video.mp4 --personas 3
+```
+
+### 6. Tabla de resultados obtenidos (Criterio RF4)
+
+| Escenario | Personas al Fondo | Duración (s) | Cuadros Evaluados | Retención Expositor (%) | Máx. Manos en Escena | Detecciones Fondo Descartadas | Tasa Descarte Fondo (%) | Saltos de Foco (Hijacks) | Falsos Positivos Fondo | Gestos Válidos Expositor | Cumple RF4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Escena multiusuario (3 pers. fondo) | 3 | 14.1 | 100 | **98.0%** | 6 | 261 | **100.0%** | **0** | **0** | 1 | **CUMPLE** |
+
+### 7. Evidencia y estado de la tarea
+
+**T3.2.1 — Evaluada y validada con personas en movimiento al fondo (Tabla de resultados + video).**
+
+La tabla de resultados (`.csv`, `.md`, `.png`) y el video anotado se encuentran en [`src/gestos/evidencia/T3_2_1/`](./evidencia/T3_2_1/).
