@@ -153,11 +153,14 @@ def main() -> None:
 
     print("[T2.1.5] Buscando 4 marcadores ArUco... Presiona 'm' para respaldo manual (T2.1.2) o 'q' para salir.")
     usar_manual = False
+    ultimo_id = -1
     try:
         while True:
-            ok, frame = captura.leer_frame()
-            if not ok or frame is None:
+            nuevo, paquete = captura.leer(ultimo_id)
+            if not nuevo or paquete is None:
+                cv2.waitKey(5)
                 continue
+            ultimo_id, frame = paquete.id_cuadro, paquete.frame_bgr
 
             puntos, detectados = detectar_esquinas_aruco(
                 frame, diccionario_nombre=args.diccionario, ids_esquinas=ids_esquinas
@@ -185,7 +188,7 @@ def main() -> None:
             if tecla in (ord("q"), 27):
                 break
     finally:
-        captura.liberar()
+        captura.detener()
         cv2.destroyAllWindows()
 
     if usar_manual:
