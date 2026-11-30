@@ -324,6 +324,8 @@ def ejecutar_integracion_en_vivo(
             ruta_modelo=str(ruta_modelo),
             max_manos=8
         )
+        # Seguimiento RF4 del expositor autorizado.
+        seguidor_expositor = SeguimientoExpositorRF4()
         if not sin_overlay:
             puntero = PunteroVirtual(radio=16)
             if not puntero.iniciar():
@@ -651,6 +653,18 @@ def ejecutar_integracion_en_vivo(
                 usar_filtro = not usar_filtro
             elif tecla == ord("e"):
                 fase_quieta_manual = 0 if fase_quieta_manual else 1
+            elif tecla in (ord("n"), ord("N")):
+                # Reinicio manual del seguimiento del expositor.
+                seguidor_expositor.reiniciar()
+                integrador.reiniciar()
+
+                historial_crudo.clear()
+                historial_filtrado.clear()
+
+                if puntero is not None:
+                    puntero.ocultar()
+
+                print("[RF4] Reiniciado. Identifica nuevamente al expositor.")
             elif tecla == ord("r") and not modo_auto:
                 if not grabando:
                     grabando = True
