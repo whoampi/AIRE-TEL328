@@ -405,3 +405,50 @@ En la sesión experimental registrada en [`evidencia/T2_2_3/registro_en_vivo_T2_
 
 Toda la evidencia se encuentra en [`src/calibracion/evidencia/T2_2_3/`](./evidencia/T2_2_3/).
 
+---
+
+## T3.1.3: Aislamiento del expositor en el puntero virtual
+
+**Responsable:** Fernanda Manríquez
+
+### 1. Descripción
+
+Se integra el seguimiento RF4 del expositor en el sistema de puntero virtual, evitando que las manos de otras personas puedan activar o controlar el puntero.
+
+La integración reutiliza el módulo de seguimiento del expositor y modifica el flujo de procesamiento en vivo de T2.2.3.
+
+### 2. Archivos relacionados
+
+| Archivo | Descripción |
+|---|---|
+| `integracion_filtro_vivo.py` | Integra el seguimiento RF4 con el procesamiento del puntero en vivo. |
+| `../gestos/seguimiento_expositor_rf4.py` | Identifica la mano autorizada y descarta las manos secundarias. |
+| `estabilizacion_puntero.py` | Mantiene el procesamiento y estabilización de las coordenadas del puntero. |
+| `../acciones/puntero_virtual.py` | Despliega el puntero sobre la pantalla mediante la ventana transparente. |
+
+### 3. Funcionamiento
+
+1. El extractor detecta hasta 8 manos simultáneamente.
+2. RF4 identifica al expositor y selecciona su mano autorizada.
+3. Únicamente la mano del expositor se entrega al integrador del puntero.
+4. El puntero se activa cuando se confirma la postura `PUNTERO`.
+5. Si no existe una mano autorizada, el puntero permanece oculto y se reinicia el filtro.
+6. Si se pierde al expositor durante 10 segundos, se activa un bloqueo manual que impide que otra persona tome el control automáticamente.
+
+### 4. Recuperación manual
+
+Se incorpora la tecla `N` para recuperar el seguimiento después de un bloqueo RF4.
+
+Al reiniciar:
+
+- Se libera el bloqueo del seguimiento.
+- Se reinicia el integrador y el filtro del puntero.
+- Se limpian las trayectorias anteriores.
+- El puntero permanece oculto hasta identificar nuevamente al expositor.
+
+### 5. Ejecución
+
+Desde la raíz del repositorio:
+
+```bash
+python src/calibracion/integracion_filtro_vivo.py
