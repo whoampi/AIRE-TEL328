@@ -157,7 +157,15 @@ def main() -> None:
     ap.add_argument("--sin-palma", action="store_true", help="Aceptar solo brazo levantado si la mano no se distingue")
     ap.add_argument("--permitir-cambio", action="store_true", help="Otro puede tomar el control repitiendo RF4")
     ap.add_argument("--grabar", type=str, default=None, help="Guardar el video anotado (evidencia)")
+    ap.add_argument("--ancho-proceso", type=int, default=0,
+                    help="Ancho máximo de procesamiento (0: original). Ejemplo: 960")
+    ap.add_argument("--paso", type=int, default=1,
+                    help="Procesar uno de cada N cuadros de video (1: todos, 2: más rápido)")
     args = ap.parse_args()
+    if args.ancho_proceso < 0 or args.paso < 1:
+        ap.error("El ancho debe ser no negativo y el paso mayor o igual a uno.")
+    if args.paso != 1 and not args.video:
+        ap.error("--paso solo se aplica a archivos de video.")
 
     det_personas = DetectorPersonas(max_personas=args.max_personas)
     det_manos = DetectorManosRecorte()
@@ -186,8 +194,11 @@ def main() -> None:
             print("ERROR: no se pudo iniciar la cámara")
             return
 
-    escritor = None
     n_frame, ultimo_id = 0, -1
+    n_procesados = 0
+    escritor = None
+    cv2.namedWindow("AIRE - Seguimiento del expositor (RF4)", cv2.WINDOW_AUTOSIZE)
+    # La vista se ajusta proporcionalmente; la ventana no estira la imagen.
     fps, t_prev = 0.0, time.perf_counter()
     ultima_mano_exp = None
     t_ultima_mano = 0.0
@@ -207,17 +218,25 @@ def main() -> None:
                 ultimo_id, frame = paquete.id_cuadro, paquete.frame_bgr
                 t = paquete.timestamp_ms / 1000.0
             n_frame += 1
+            if cap_video is not None and (n_frame - 1) % args.paso != 0:
+                continue
+            # Se conserva el tiempo del archivo, incluso al omitir cuadros.
+            if args.ancho_proceso and frame.shape[1] > args.ancho_proceso:
+                alto_proceso = max(1, round(frame.shape[0] * args.ancho_proceso / frame.shape[1]))
+                frame = cv2.resize(frame, (args.ancho_proceso, alto_proceso), interpolation=cv2.INTER_AREA)
+
+            n_procesados += 1
 
             # Zoom sobre el expositor (o donde se le vio por última vez)
             previo = seguidor.ultimo_resultado
             zoom = [ampliar_caja(previo.caja, 1.6)] if previo.caja is not None else []
-            usar_mosaico = args.mosaico and (not seguidor.expositor_identificado) and (n_frame % 5 == 1)
+            usar_mosaico = args.mosaico and (not seguidor.expositor_identificado) and (n_procesados % 5 == 1)
             personas = det_personas.detectar(frame, regiones_zoom=zoom, mosaico=usar_mosaico)
 
             # Recortes de manos solo cada pocos frames para mantener buen FPS en CPU
             manos = []
             cada_n = 2 if seguidor.expositor_identificado else 3
-            if n_frame % cada_n == 0:
+            if n_procesados % cada_n == 0:
                 for j, lado in seguidor.munecas_de_interes(personas, max_recortes=2):
                     m = det_manos.detectar(frame, personas[j], lado)
                     if m is not None:
@@ -270,10 +289,18 @@ def main() -> None:
             if args.grabar:
                 if escritor is None:
                     h, w = vista.shape[:2]
-                    escritor = cv2.VideoWriter(args.grabar, cv2.VideoWriter_fourcc(*"mp4v"), fps_video, (w, h))
+                    escritor = cv2.VideoWriter(args.grabar, cv2.VideoWriter_fourcc(*"mp4v"), fps_video / args.paso, (w, h))
                 escritor.write(vista)
 
-            cv2.imshow("AIRE - Seguimiento del expositor (RF4)", vista)
+            # Ajustar solo la vista previa, manteniendo la relación ancho/alto.
+            alto_vista, ancho_vista = vista.shape[:2]
+            escala_vista = min(1280 / ancho_vista, 720 / alto_vista, 1.0)
+            previa = cv2.resize(
+                vista, (max(1, round(ancho_vista * escala_vista)),
+                        max(1, round(alto_vista * escala_vista))),
+                interpolation=cv2.INTER_AREA,
+            )
+            cv2.imshow("AIRE - Seguimiento del expositor (RF4)", previa)
             tecla = cv2.waitKey(1) & 0xFF
             if tecla == ord("r"):
                 seguidor.reiniciar()
