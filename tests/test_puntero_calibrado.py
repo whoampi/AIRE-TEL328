@@ -37,6 +37,25 @@ class TestPunteroCalibrado(unittest.TestCase):
             self.assertIsNone(self.flujo.actualizar(punto, (640, 480), 1.03, activo))
             self.assertEqual(self.flujo.actualizar((300, 250), (640, 480), 1.06), (500, 400))
 
+    def test_pegar_bordes_recorta_a_la_pantalla(self):
+        flujo = PunteroCalibrado(self.calib, pegar_bordes=True)
+        for punto, esperado in [((50, 250), (0, 400)), ((600, 250), (999, 400)),
+                                ((300, 20), (500, 0)), ((620, 470), (999, 799))]:
+            flujo.estabilizador.reiniciar()
+            salida = flujo.actualizar(punto, (640, 480), 1)
+            for real, valor in zip(salida, esperado):
+                self.assertAlmostEqual(real, valor, places=3)
+
+    def test_pegar_bordes_descarta_mas_alla_de_la_linea_de_fuga(self):
+        calib = HomographyCalibrator(1000, 800)
+        calib.camera_width, calib.camera_height = 1600, 480
+        # Trapecio: los bordes superior e inferior se juntan en x = 1300.
+        calib.set_points([(100, 100), (500, 150), (500, 350), (100, 400)])
+        flujo = PunteroCalibrado(calib, pegar_bordes=True)
+        self.assertIsNotNone(flujo.actualizar((800, 250), (1600, 480), 1))
+        flujo.estabilizador.reiniciar()
+        self.assertIsNone(flujo.actualizar((1400, 250), (1600, 480), 1))
+
     def test_rechaza_resolucion_distinta(self):
         with self.assertRaises(ValueError):
             self.flujo.actualizar((300, 250), (1280, 720), 1)

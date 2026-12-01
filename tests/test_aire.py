@@ -75,7 +75,18 @@ class TestAire(unittest.TestCase):
             self.paso(m, 2.04, **kw)
             self.assertEqual(self.paso(m, 2.08, **kw).punto, (750, 400))
 
-    def test_fuera_poligono_y_reposo_ocultan(self):
+    def test_fuera_poligono_queda_en_borde_y_reposo_oculta(self):
+        self.confirmar(mano())
+        salida = self.paso(mano(x=600), 1.12)
+        self.assertIsNotNone(salida.punto)
+        self.assertTrue(500 < salida.punto[0] <= 999)
+        for i in range(20):
+            salida = self.paso(mano(x=600), 1.16 + i * .04)
+        self.assertAlmostEqual(salida.punto[0], 999, delta=2)
+        self.assertIsNone(self.paso(mano('REPOSO'), 2.2).punto)
+
+    def test_ocultar_fuera_conserva_comportamiento_anterior(self):
+        self.control = ControlAire(self.calib, pegar_bordes=False)
         self.confirmar(mano())
         self.assertIsNone(self.paso(mano(x=600), 1.12).punto)
         self.assertIsNone(self.paso(mano('REPOSO'), 1.16).punto)
