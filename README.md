@@ -57,17 +57,17 @@ Probado con cámara real y una presentación en pantalla completa: el barrido la
 - [x] T2.1.1 Estabilización del puntero en vivo (Paulo)
 - [x] T2.1.2 Calibración de 4 esquinas con el mouse (Juan Pablo)
 - [x] T2.1.3 Punta del índice a la pantalla con homografía + puntero (Paulo)
-- [ ] T2.1.4 Pantalla de calibración con 4 marcadores ArUco proyectados en las esquinas (Fernanda)
+- [X] T2.1.4 Pantalla de calibración con 4 marcadores ArUco proyectados en las esquinas (Fernanda)
 - [x] T2.1.5 Detección automática de los marcadores y cálculo de la homografía, con la selección manual de T2.1.2 como respaldo (Alonso)
 - [x] T2.2.1 Filtro de estabilización One Euro (Benjamín)
-- [ ] T2.2.2 Prueba en sala con proyector: medir temblor y retardo (Juan Pablo)
+- [X] T2.2.2 Prueba en sala con proyector: medir temblor y retardo (Juan Pablo)
 - [x] T2.2.3 Integración en vivo del filtro + cámara + postura de puntero + ventana transparente (Benjamín)
 
 ### Hito 3 — OE3: detección del presentador con movimiento de fondo
 
-- [ ] T3.1.1 Lectura desde archivo de video y set de videos de prueba (Paulo)
+- [X] T3.1.1 Lectura desde archivo de video y set de videos de prueba (Paulo)
 - [x] T3.1.2 Identificar al expositor con gesto de inicio en RF4 y seguir su posición (Alonso)
-- [ ] T3.1.3 Descartar las manos de otras personas en posturas, barrido y puntero (Fernanda)
+- [X] T3.1.3 Descartar las manos de otras personas en posturas, barrido y puntero (Fernanda)
 - [x] T3.2.1 Pruebas con una a tres personas moviéndose al fondo, midiendo el criterio de RF4 (Benjamín)
 
 ## Instalación
