@@ -94,22 +94,29 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("AIRE · Calibración y control")
         self.resize(1150, 720)
 
-        # 1. Instancias del pipeline
+        # 1. Capa gráfica de proyección (Laser Overlay) — se crea primero para
+        # obtener las dimensiones lógicas reales de pantalla (compatibles con High-DPI)
+        self.overlay = LaserOverlay()
+        self.is_control_active: bool = False
+        overlay_w = max(1, self.overlay.width())
+        overlay_h = max(1, self.overlay.height())
+
+        # 2. Instancias del pipeline
         self.camera = CameraCapture(source=camera_index)
         self.hand_detector = HandDetector()
         self.gesture_recognizer = GestureRecognizer()
-        self.calibrator = HomographyCalibrator()
+        self.calibrator = HomographyCalibrator(target_width=overlay_w, target_height=overlay_h)
         self.filter = Point2DOneEuroFilter(min_cutoff=1.2, beta=0.015)
         self.keyboard_emu = KeyboardEmulator(cooldown_seconds=0.8, on_action_callback=self._on_keyboard_action)
         self.state_machine = GestureStateMachine(on_action=self._on_state_machine_action)
 
-        # 2. Capa gráfica de proyección (Laser Overlay)
-        self.overlay = LaserOverlay()
-        self.is_control_active: bool = False
-
-        # Intentar cargar calibración guardada previamente
+        # Intentar cargar calibración guardada previamente y re-escalar al tamaño actual del overlay
         if os.path.exists("calibracion.json"):
-            self.calibrator.load_from_file("calibracion.json")
+            if self.calibrator.load_from_file("calibracion.json"):
+                if (self.calibrator.target_width, self.calibrator.target_height) != (overlay_w, overlay_h):
+                    self.calibrator.target_width = overlay_w
+                    self.calibrator.target_height = overlay_h
+                    self.calibrator.compute_homography()
 
         # Variables para sincronización y medición de FPS real de la UI
         self._last_processed_frame_id: int = -1
@@ -443,10 +450,19 @@ class MainWindow(QMainWindow):
         if action_name == "UPDATE_POINTER" and params is not None:
             raw_x, raw_y = params
 
-            # Transformación proyectiva con la homografía
-            screen_coords = self.calibrator.transform_point(raw_x, raw_y)
+            # Transformación proyectiva con la homografía (o mapeo directo a pantalla si no está calibrado)
+            if self.calibrator.is_calibrated:
+                screen_coords = self.calibrator.transform_point(raw_x, raw_y)
+            else:
+                sx_def = (raw_x / max(1, self.video_view.image_width)) * self.overlay.width()
+                sy_def = (raw_y / max(1, self.video_view.image_height)) * self.overlay.height()
+                screen_coords = (sx_def, sy_def)
+
             if screen_coords is not None:
                 sx, sy = screen_coords
+                # Acotar a los límites reales del overlay para que no desaparezca en los bordes
+                sx = max(0.0, min(float(self.overlay.width() - 1), sx))
+                sy = max(0.0, min(float(self.overlay.height() - 1), sy))
                 # Suavizado adaptativo One Euro Filter (RNF2)
                 fx, fy = self.filter.filter(sx, sy)
                 self.overlay.update_cursor(fx, fy, visible=True, status="Puntero")
