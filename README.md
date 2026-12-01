@@ -88,14 +88,16 @@ uv pip install -r requirements.txt
 **No instales `opencv-python`**: `mediapipe` ya trae `opencv-contrib-python` como
 dependencia, y tener ambos paquetes de OpenCV instalados a la vez provoca conflictos.
 
-### Modelo de MediaPipe
+### Modelos de MediaPipe
 
-El modelo de landmarks de mano no se versiona en el repo (pesa ~8 MB). Descárgalo y
-colócalo en `src/captura/hand_landmarker.task`:
+AIRE usa dos modelos que se descargan aparte y deben quedar en `src/captura/`:
+el de landmarks de mano y el de pose del cuerpo (seguimiento del expositor, RF4).
 
 ```bash
 curl -L -o src/captura/hand_landmarker.task \
   https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
+curl -L -o src/captura/pose_landmarker_full.task \
+  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
 ```
 
 ### Linux: envío de teclas y puntero transparente
@@ -110,6 +112,18 @@ curl -L -o src/captura/hand_landmarker.task \
 - Bajo **Wayland** (revisa `echo $XDG_SESSION_TYPE`), PyQt5 cae a XWayland automáticamente;
   si la ventana del puntero no abre, prueba con una sesión "Ubuntu en Xorg" desde la pantalla
   de login.
+
+## Uso del programa final
+
+El programa que une calibración, seguimiento del expositor, navegación y puntero es
+`src/aire.py` (T3.3.1). El paso a paso completo, los gestos y la solución de problemas
+están en el **[manual de instalación y de usuario](docs/MANUAL.md)** (T3.3.2).
+
+```bash
+python src/aire.py --cam 0 --prueba     # practicar los gestos sin controlar el escritorio
+python src/aire.py --cam 0 --calibrar   # calibrar la proyección y usar AIRE
+python src/aire.py --cam 0              # siguientes veces, con la misma calibración
+```
 
 ## Probar cada módulo
 
@@ -155,7 +169,7 @@ src/
   acciones/     Envío de teclas y puntero en ventana transparente
   calibracion/  Calibración de 4 esquinas, homografía y filtro de estabilización
 tests/          Pruebas de integración entre módulos
-docs/           Diagrama de bloques (el resto de la documentación vive en el link de OneDrive)
+docs/           Manual de usuario, documentación de T3.3.1 y diagrama de bloques
 scripts/        (reservado para scripts auxiliares del equipo)
 ```
 
