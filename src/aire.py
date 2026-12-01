@@ -33,6 +33,8 @@ class ControlAire:
         # pegar_bordes: fuera de la zona calibrada el puntero queda en el borde de la
         # presentación en vez de desaparecer.
         self.puntero = PunteroCalibrado(calibracion, pegar_bordes=pegar_bordes)
+        # Pose + recortes de mano en CPU pueden superar 250 ms puntualmente sin ser pérdida real.
+        self.puntero.estabilizador.pausa_max_s = 0.6
         self.reiniciar()
 
     def reiniciar(self):
@@ -58,18 +60,24 @@ class ControlAire:
         if not manos or seguimiento.id_expositor is None:
             self.reiniciar()
             return SalidaAire()
-        # Mantener la misma mano mientras siga disponible, sin usar manos ajenas.
+        # Si hay varias manos del expositor, priorizar la que esté en postura activa
+        # (PUNTERO o MANO_ABIERTA) sobre una mano en REPOSO, desempatando por la mano previa.
         tipo_previo = self.identidad[1] if self.identidad else None
-        mano = next((m for m in manos if m.tipo_mano == tipo_previo), manos[0])
+        prioridad = {'PUNTERO': 3, 'MANO_ABIERTA': 2, 'TRANSICION': 1, 'REPOSO': 0}
+        mano, postura = max(
+            ((m, reconocer_postura(m)) for m in manos),
+            key=lambda item: (prioridad.get(item[1], 0), item[0].tipo_mano == tipo_previo),
+        )
         identidad = (seguimiento.id_expositor, mano.tipo_mano)
         if identidad != self.identidad:
             self.reiniciar()
             self.identidad = identidad
         self.ultimo_t = timestamp
-        postura = reconocer_postura(mano)
         barrido = self.detector.actualizar(mano, postura=postura, timestamp=timestamp)
         accion = self.maquina.procesar_evento(Evento(barrido or postura))
-        activo = postura == 'PUNTERO' and self.maquina.estado == Estado.PUNTERO
+        # Respetar la histéresis de MaquinaEstados: 1-2 cuadros de TRANSICION no apagan
+        # el puntero bruscamente, mientras que REPOSO o 3 TRANSICION lo ocultan de inmediato.
+        activo = self.maquina.estado == Estado.PUNTERO and postura in ('PUNTERO', 'TRANSICION')
         punto = self.puntero.actualizar(mano.punta_indice, tam_camara, timestamp,
                                        activo=activo, identidad=identidad)
         # ACTIVAR_PUNTERO es interno: solo las acciones de barrido van al teclado.
@@ -130,10 +138,11 @@ def main():
 
     import cv2
     from modulo1_cap import Modulo1Captura
+    from extraccion_landmarks import ExtractorLandmarks
     from deteccion_personas import DetectorPersonas, DetectorManosRecorte, ampliar_caja, fusionar_manos
     from seguimiento_expositor import SeguidorExpositor
 
-    captura = video = personas_det = manos_det = overlay = None
+    captura = video = personas_det = manos_det = manos_full = overlay = None
     teclado = None
     ventana = 'AIRE - Programa integrado T3.3.1 | R: reiniciar | Q: salir'
     control = ControlAire(calib, pegar_bordes=not args.ocultar_fuera)
@@ -144,6 +153,7 @@ def main():
     try:
         personas_det = DetectorPersonas()
         manos_det = DetectorManosRecorte()
+        manos_full = ExtractorLandmarks(max_manos=2, confianza_deteccion=0.32, confianza_seguimiento=0.32)
         diagnostico = args.prueba or args.video is not None
         if not diagnostico:
             from puntero_virtual import PunteroVirtual, detectar_resolucion_pantalla
@@ -180,7 +190,7 @@ def main():
             else:
                 nuevo, paquete = captura.leer(ultimo_id)
                 if not nuevo or paquete is None:
-                    if time.monotonic() - ultimo_frame > 0.25:
+                    if time.monotonic() - ultimo_frame > 0.6:
                         control.reiniciar()
                         aplicar_salida(SalidaAire(), overlay, teclado)
                     if not args.sin_ventana and cv2.waitKey(1) & 0xFF in (ord('q'), 27):
@@ -204,6 +214,11 @@ def main():
                 mano = manos_det.detectar(frame, personas[j], lado)
                 if mano is not None:
                     manos = fusionar_manos(manos, [mano])
+            # Respaldo sobre frame completo solo si el recorte de muñeca falló con el expositor activo
+            if seguidor.expositor_identificado and not manos and manos_full is not None:
+                manos_respaldo = manos_full.procesar(frame, es_rgb=False, timestamp_ms=int(timestamp * 1000) + 1)
+                if manos_respaldo:
+                    manos = fusionar_manos(manos, manos_respaldo)
             seguimiento = seguidor.actualizar(personas, manos, timestamp=timestamp, frame_bgr=frame)
             salida = control.procesar(seguimiento, tam, timestamp)
             aplicar_salida(salida, overlay, teclado)
@@ -242,6 +257,8 @@ def main():
             video.release()
         if manos_det is not None:
             manos_det.cerrar()
+        if manos_full is not None:
+            manos_full.cerrar()
         if personas_det is not None:
             personas_det.cerrar()
         if not args.sin_ventana:

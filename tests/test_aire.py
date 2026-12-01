@@ -135,6 +135,35 @@ class TestAire(unittest.TestCase):
             self.assertEqual(comando[-1], '1')
             self.assertTrue(any('calibrar_esquinas.py' in a for a in comando))
 
+    def test_prioriza_mano_puntero_si_otra_esta_en_reposo(self):
+        """Si ambas manos son visibles, elegir la que apunta y no quedarse pegado en REPOSO."""
+        izq_reposo = mano('REPOSO', x=200, lado='Izquierda')
+        der_puntero = mano('PUNTERO', x=300, lado='Derecha')
+        seg_izq = SimpleNamespace(estado='SIGUIENDO', id_expositor=1, manos_expositor=[izq_reposo])
+        self.control.procesar(seg_izq, (640, 480), 1.0)
+
+        seg_ambas = SimpleNamespace(estado='SIGUIENDO', id_expositor=1, manos_expositor=[izq_reposo, der_puntero])
+        salida = [self.control.procesar(seg_ambas, (640, 480), 1.04 + i * .04) for i in range(3)][-1]
+        self.assertEqual(salida.postura, 'PUNTERO')
+        self.assertEqual(salida.modo, 'PUNTERO')
+        self.assertEqual(salida.punto, (500, 400))
+
+    def test_tolera_transicion_breve_sin_apagar_puntero(self):
+        """1-2 frames de TRANSICION mantienen el puntero activo; el 3ro lo apaga."""
+        self.confirmar(mano('PUNTERO', x=300))
+        m_trans = SimpleNamespace(
+            tipo_mano='Derecha', punta_indice=(305, 250), centro_palma=(305, 300),
+            detalle_dedos=dict(pulgar=False, indice=True, medio=True, anular=False, menique=False),
+            es_mano_abierta=False, es_puno_cerrado=False,
+        )
+        s1 = self.paso(m_trans, 1.12)
+        s2 = self.paso(m_trans, 1.16)
+        self.assertIsNotNone(s1.punto)
+        self.assertIsNotNone(s2.punto)
+        s3 = self.paso(m_trans, 1.20)
+        self.assertIsNone(s3.punto)
+        self.assertEqual(s3.modo, 'REPOSO')
+
 
 if __name__ == '__main__':
     unittest.main()

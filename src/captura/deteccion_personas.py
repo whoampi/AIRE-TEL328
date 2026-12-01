@@ -176,16 +176,16 @@ class DetectorManosRecorte:
         for nombre, _, ic, im in LADOS:
             if nombre != lado:
                 continue
-            if persona.visibilidad[im] < 0.3:
+            if persona.visibilidad[im] < 0.2:
                 return None
             muneca = persona.landmarks[im]
-            if persona.visibilidad[ic] >= 0.3:
+            if persona.visibilidad[ic] >= 0.2:
                 antebrazo = muneca - persona.landmarks[ic]
             else:
                 antebrazo = np.array([0.0, -0.8 * persona.escala])
             largo = max(float(np.linalg.norm(antebrazo)), 0.5 * persona.escala)
             centro = muneca + 0.45 * antebrazo
-            lado_px = max(1.8 * largo, 1.4 * persona.escala, 80.0)
+            lado_px = max(2.0 * largo, 1.6 * persona.escala, 120.0)
             return centro[0] - lado_px / 2, centro[1] - lado_px / 2, lado_px, lado_px
         return None
 
@@ -208,10 +208,12 @@ class DetectorManosRecorte:
             return None
 
         lms = resultado.hand_landmarks[0]
-        tipo, score = "Desconocida", 1.0
+        # Usar el lado anatómico de Pose ('der'/'izq') evita que el modo IMAGE
+        # de MediaPipe Hands parpadee Derecha<->Izquierda al girar la muñeca.
+        tipo = "Derecha" if lado == "der" else "Izquierda"
+        score = 1.0
         if resultado.handedness:
             cat = resultado.handedness[0][0]
-            tipo = "Izquierda" if cat.category_name == "Left" else "Derecha"
             score = float(cat.score)
 
         # Los dedos se evalúan en el recorte ampliado (más píxeles = más estable).
