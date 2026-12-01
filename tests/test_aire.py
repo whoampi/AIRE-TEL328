@@ -1,0 +1,129 @@
+"""T3.3.1: integración sintética sin cámara, GUI ni teclas reales."""
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from aire import ControlAire, SalidaAire, aplicar_salida
+from homography import HomographyCalibrator
+from keyboard_emulator import KeyboardEmulator
+
+
+def mano(postura='PUNTERO', x=300, lado='Derecha'):
+    dedos = dict(pulgar=False, indice=False, medio=False, anular=False, menique=False)
+    if postura == 'PUNTERO':
+        dedos['indice'] = True
+    if postura == 'MANO_ABIERTA':
+        dedos = dict.fromkeys(dedos, True)
+    return SimpleNamespace(tipo_mano=lado, punta_indice=(x, 250), centro_palma=(x, 300),
+        detalle_dedos=dedos, es_mano_abierta=postura == 'MANO_ABIERTA',
+        es_puno_cerrado=postura == 'REPOSO')
+
+
+def resultado(m=None, estado='SIGUIENDO', identidad=1):
+    return SimpleNamespace(estado=estado, id_expositor=identidad,
+                           manos_expositor=[] if m is None else [m])
+
+
+class TestAire(unittest.TestCase):
+    def setUp(self):
+        self.calib = HomographyCalibrator(1000, 800)
+        self.calib.camera_width, self.calib.camera_height = 640, 480
+        self.calib.set_points([(100, 100), (500, 100), (500, 400), (100, 400)])
+        self.control = ControlAire(self.calib)
+
+    def paso(self, m=None, t=1, **kw):
+        return self.control.procesar(resultado(m, **kw), (640, 480), t)
+
+    def confirmar(self, m, t=1):
+        return [self.paso(m, t + i * .04) for i in range(3)][-1]
+
+    def test_puntero_confirmado_y_homografia(self):
+        self.assertIsNone(self.paso(mano(), 1).punto)
+        self.assertIsNone(self.paso(mano(), 1.04).punto)
+        salida = self.paso(mano(), 1.08)
+        self.assertEqual(salida.punto, (500, 400))
+        self.assertIsNone(salida.accion)
+
+    def test_estabiliza_punto(self):
+        self.confirmar(mano())
+        salida = self.paso(mano(x=340), 1.12)
+        self.assertTrue(500 < salida.punto[0] < 600)
+
+    def test_no_usa_manos_sin_autorizacion(self):
+        for estado in ('BUSCANDO', 'OCLUIDO', 'REIDENTIFICANDO'):
+            self.confirmar(mano())
+            salida = self.paso(mano(), 2, estado=estado)
+            self.assertIsNone(salida.punto)
+            self.assertIsNone(salida.accion)
+            self.assertEqual(salida.modo, 'REPOSO')
+
+    def test_perdida_y_reinicio_exigen_confirmacion_nueva(self):
+        self.confirmar(mano())
+        self.assertIsNone(self.paso(None, 2).punto)
+        self.assertIsNone(self.paso(mano(), 2.04).punto)
+        self.control.reiniciar()
+        self.assertIsNone(self.paso(mano(), 3).punto)
+
+    def test_cambio_identidad_o_mano_no_arrastra_filtro(self):
+        for kw, m in [({'identidad': 2}, mano(x=400)), ({}, mano(x=400, lado='Izquierda'))]:
+            self.control.reiniciar()
+            self.confirmar(mano())
+            self.assertIsNone(self.paso(m, 2, **kw).punto)
+            self.paso(m, 2.04, **kw)
+            self.assertEqual(self.paso(m, 2.08, **kw).punto, (750, 400))
+
+    def test_fuera_poligono_y_reposo_ocultan(self):
+        self.confirmar(mano())
+        self.assertIsNone(self.paso(mano(x=600), 1.12).punto)
+        self.assertIsNone(self.paso(mano('REPOSO'), 1.16).punto)
+
+    def test_rechaza_resolucion_incompatible(self):
+        with self.assertRaises(ValueError):
+            self.control.procesar(resultado(mano()), (1920, 1080), 1)
+
+    def test_tiempo_invalido_reinicia(self):
+        self.confirmar(mano())
+        self.assertIsNone(self.paso(mano(), float('nan')).punto)
+        self.confirmar(mano(), 2)
+        self.assertIsNone(self.paso(mano(), 1).punto)
+
+    def test_barrido_real_llega_al_teclado_simulado(self):
+        for direccion, nombre in [(1, 'BARRIDO_DERECHA'), (-1, 'BARRIDO_IZQUIERDA')]:
+            self.control.reiniciar()
+            self.confirmar(mano('MANO_ABIERTA'))
+            salidas = [self.paso(mano('MANO_ABIERTA', x=300 + direccion * 30 * i),
+                                1.12 + i * .04) for i in range(5)]
+            acciones = [s for s in salidas if s.accion]
+            self.assertEqual([s.accion for s in acciones], [nombre])
+            dispositivo = Mock()
+            emulador = KeyboardEmulator(keyboard=dispositivo)
+            aplicar_salida(acciones[0], teclado=emulador)
+            getattr(dispositivo, 'tecla_derecha' if direccion == 1 else 'tecla_izquierda').assert_called_once()
+
+    def test_salida_visual_y_ocultamiento(self):
+        overlay, teclado = Mock(), Mock()
+        aplicar_salida(SalidaAire(punto=(100.2, 200.8)), overlay, teclado)
+        overlay.mover.assert_called_once_with(100, 201)
+        overlay.mostrar.assert_called_once()
+        teclado.ejecutar.assert_not_called()
+        aplicar_salida(SalidaAire(), overlay, teclado)
+        overlay.ocultar.assert_called_once()
+
+    def test_calibracion_invoca_modulo_equipo(self):
+        import aire
+        with patch.object(aire, 'cargar_calibracion', return_value=self.calib), \
+             patch.object(aire.subprocess, 'run') as ejecutar, \
+             patch('puntero_virtual.detectar_resolucion_pantalla', return_value=(1000, 800)):
+            args = SimpleNamespace(calibrar=True, video=None, cam=1, calibracion=Path('calibracion.json'))
+            self.assertIs(aire.preparar_calibracion(args), self.calib)
+            comando = ejecutar.call_args.args[0]
+            self.assertIn('--camara', comando)
+            self.assertEqual(comando[-1], '1')
+            self.assertTrue(any('calibrar_esquinas.py' in a for a in comando))
+
+
+if __name__ == '__main__':
+    unittest.main()
