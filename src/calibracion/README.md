@@ -224,6 +224,78 @@ x_pantalla, y_pantalla = calib.transform_point(*mano.punta_indice)  # en píxele
 Pruebas: `python -m pytest tests/test_homography.py`
 
 ---
+## T2.1.4: Pantalla de calibración con 4 marcadores ArUco proyectados en las esquinas
+
+**Responsable:** Fernanda
+
+### 1. Descripción
+
+Esta tarea implementa una pantalla de calibración que proyecta cuatro marcadores ArUco en las esquinas de una pantalla secundaria o TV. Estos marcadores sirven como referencias visuales para que el sistema pueda detectar los límites de la proyección y realizar posteriormente la calibración automática mediante homografía (T2.1.5).
+
+### 2. Archivo implementado
+
+| Archivo | Descripción |
+|---|---|
+| `proyectar_aruco.py` | Genera los cuatro marcadores ArUco, construye la imagen de proyección y la muestra en la segunda pantalla en modo pantalla completa. |
+
+### 3. Funcionamiento
+
+El programa utiliza el diccionario `DICT_4X4_50` y genera cuatro marcadores con los siguientes identificadores:
+
+| ID | Posición |
+|---|---|
+| 0 | Superior izquierda |
+| 1 | Superior derecha |
+| 2 | Inferior derecha |
+| 3 | Inferior izquierda |
+
+Los marcadores se distribuyen sobre un fondo blanco, manteniendo un orden fijo para facilitar su identificación desde la cámara.
+
+La ventana se posiciona en la segunda pantalla, se ajusta a la resolución configurada y se muestra en pantalla completa.
+
+### 4. Parámetros configurables
+
+El script permite modificar los siguientes parámetros:
+
+| Parámetro | Valor predeterminado | Descripción |
+|---|---:|---|
+| `--ancho` | 1360 | Ancho de la pantalla |
+| `--alto` | 768 | Alto de la pantalla |
+| `--x` | 1360 | Posición horizontal de la ventana |
+| `--y` | 0 | Posición vertical de la ventana |
+| `--tamano` | 180 | Tamaño de cada marcador |
+| `--margen` | 25 | Margen respecto de los bordes |
+
+### 5. Ejecución
+
+Desde la raíz del repositorio:
+
+```bash
+python src/calibracion/proyectar_aruco.py
+```
+
+También se pueden especificar los parámetros:
+
+```bash
+python src/calibracion/proyectar_aruco.py --ancho 1360 --alto 768 --x 1360 --y 0 --tamano 180 --margen 25
+```
+
+Para cerrar la proyección, presionar `Q` o `Esc`.
+
+### 6. Pruebas y resultados
+
+Se realizó una prueba funcional utilizando una TV con resolución de 1360 × 768 píxeles.
+
+Se verificó visualmente la proyección de los cuatro marcadores ArUco en las esquinas de la pantalla, respetando sus identificadores y distribución.
+
+La prueba permitió comprobar la generación y visualización de los marcadores en la segunda pantalla.
+
+La detección de los marcadores desde la cámara y el cálculo de la homografía corresponden a la tarea T2.1.5.
+
+### 7. Estado de la tarea
+
+**T2.1.4 — Implementada y probada funcionalmente en una TV de 1360 × 768 píxeles.**
+
 
 ## T2.1.5: Detección automática de marcadores ArUco y respaldo manual
 
@@ -243,10 +315,9 @@ Pruebas: `python -m pytest tests/test_homography.py`
 5. **Pruebas unitarias (`tests/test_calibrar_aruco.py`):**
    - Valida la detección de 4 marcadores sintéticos, el cálculo de `H` y que retorne `None` cuando falta algún marcador.
 
-### Supuestos (pendiente T2.1.4)
+### Dependencia con T2.1.4
 
-- Queda pendiente la tarea **T2.1.4** (pantalla de calibración con 4 marcadores ArUco proyectados).
-- Para el desarrollo y las pruebas en `imagenes_pruebas/` se asume que la pantalla proyecta **4 marcadores ArUco** del diccionario `DICT_4X4_50` con los IDs **`0, 1, 2, 3`** en orden horario: `[Sup. Izq, Sup. Der, Inf. Der, Inf. Izq]` (configurables mediante `--diccionario` y `--ids`).
+La proyección de los cuatro marcadores corresponde al archivo `proyectar_aruco.py` (T2.1.4). Para la detección automática, esta tarea utiliza el diccionario `DICT_4X4_50` y los IDs `0, 1, 2, 3`, distribuidos en orden horario: superior izquierda, superior derecha, inferior derecha e inferior izquierda.
 
 ### Archivos
 
@@ -333,3 +404,51 @@ En la sesión experimental registrada en [`evidencia/T2_2_3/registro_en_vivo_T2_
 **T2.2.3 — Implementada y validada en vivo (Código + video corto + CSV).**
 
 Toda la evidencia se encuentra en [`src/calibracion/evidencia/T2_2_3/`](./evidencia/T2_2_3/).
+
+---
+
+## T3.1.3: Aislamiento del expositor en el puntero virtual
+
+**Responsable:** Fernanda Manríquez
+
+### 1. Descripción
+
+Se integra el seguimiento RF4 del expositor en el sistema de puntero virtual, evitando que las manos de otras personas puedan activar o controlar el puntero.
+
+La integración reutiliza el módulo de seguimiento del expositor y modifica el flujo de procesamiento en vivo de T2.2.3.
+
+### 2. Archivos relacionados
+
+| Archivo | Descripción |
+|---|---|
+| `integracion_filtro_vivo.py` | Integra el seguimiento RF4 con el procesamiento del puntero en vivo. |
+| `../gestos/seguimiento_expositor_rf4.py` | Identifica la mano autorizada y descarta las manos secundarias. |
+| `estabilizacion_puntero.py` | Mantiene el procesamiento y estabilización de las coordenadas del puntero. |
+| `../acciones/puntero_virtual.py` | Despliega el puntero sobre la pantalla mediante la ventana transparente. |
+
+### 3. Funcionamiento
+
+1. El extractor detecta hasta 8 manos simultáneamente.
+2. RF4 identifica al expositor y selecciona su mano autorizada.
+3. Únicamente la mano del expositor se entrega al integrador del puntero.
+4. El puntero se activa cuando se confirma la postura `PUNTERO`.
+5. Si no existe una mano autorizada, el puntero permanece oculto y se reinicia el filtro.
+6. Si se pierde al expositor durante 10 segundos, se activa un bloqueo manual que impide que otra persona tome el control automáticamente.
+
+### 4. Recuperación manual
+
+Se incorpora la tecla `N` para recuperar el seguimiento después de un bloqueo RF4.
+
+Al reiniciar:
+
+- Se libera el bloqueo del seguimiento.
+- Se reinicia el integrador y el filtro del puntero.
+- Se limpian las trayectorias anteriores.
+- El puntero permanece oculto hasta identificar nuevamente al expositor.
+
+### 5. Ejecución
+
+Desde la raíz del repositorio:
+
+```bash
+python src/calibracion/integracion_filtro_vivo.py

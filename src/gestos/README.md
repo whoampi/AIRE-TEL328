@@ -350,3 +350,53 @@ python src/gestos/evaluar_rf4_fondo.py --video ruta_video.mp4 --personas 3
 **T3.2.1 — Evaluada y validada con personas en movimiento al fondo (Tabla de resultados + video).**
 
 La tabla de resultados (`.csv`, `.md`, `.png`) y el video anotado se encuentran en [`src/gestos/evidencia/T3_2_1/`](./evidencia/T3_2_1/).
+
+---
+
+## T3.1.3: Descartar las manos de otras personas en posturas, barrido y puntero
+
+**Responsable:** Fernanda Manríquez
+
+### 1. Descripción
+
+Esta tarea integra el seguimiento del expositor RF4 con el reconocimiento de posturas y la detección de barridos laterales, con el objetivo de evitar que las manos de otras personas presentes en la escena puedan controlar la presentación.
+
+El sistema identifica al expositor autorizado y permite que únicamente sus gestos generen eventos y acciones sobre la presentación.
+
+### 2. Archivos relacionados
+
+| Archivo | Descripción |
+|---|---|
+| `control_presentacion.py` | Integra el seguimiento RF4 con el reconocimiento de posturas, detección de barridos y máquina de estados. |
+| `seguimiento_expositor_rf4.py` | Módulo de seguimiento del expositor utilizado como dependencia para identificar y aislar sus manos. |
+| `reconocimiento_posturas.py` | Clasifica las posturas de la mano autorizada. |
+| `deteccion_barrido.py` | Detecta los barridos laterales realizados por el expositor. |
+| `maquina_estados.py` | Procesa los eventos y determina las acciones correspondientes. |
+
+### 3. Funcionamiento
+
+1. El extractor de landmarks detecta hasta 8 manos simultáneamente.
+2. El seguimiento RF4 identifica y mantiene al expositor autorizado.
+3. Solamente la mano seleccionada por RF4 se entrega al reconocimiento de posturas.
+4. La detección de barridos procesa exclusivamente la mano del expositor.
+5. Las manos secundarias se descartan y no pueden generar comandos.
+6. Si no existe una mano autorizada, el sistema vuelve a REPOSO y reinicia el detector de barridos.
+
+Se incorpora un reinicio manual mediante la tecla `R`, que permite identificar nuevamente al expositor y reiniciar los componentes de navegación.
+
+### 4. Pruebas y resultados
+
+Se ejecutó el controlador de presentación con cámara web para comprobar la integración del seguimiento del expositor con las posturas y los barridos.
+
+También se ejecutó la batería general de pruebas automatizadas del proyecto:
+
+- 36 pruebas aprobadas.
+- 5 subtests aprobados.
+- Compilación de los módulos modificados sin errores.
+- `git diff --check` sin errores.
+
+### 5. Estado de la tarea
+
+**T3.1.3 — Integración implementada y probada funcionalmente.**
+
+Se integró el aislamiento del expositor en el flujo de control gestual, restringiendo el reconocimiento de posturas y barridos a la mano autorizada.

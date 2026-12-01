@@ -40,6 +40,7 @@ from filtro_one_euro import FiltroOneEuro2D
 from estabilizacion_puntero import EstabilizadorPuntero, mapear_a_pantalla
 from homography import HomographyCalibrator
 from reconocimiento_posturas import reconocer_postura
+from seguimiento_expositor_rf4 import SeguimientoExpositorRF4
 
 
 class IntegradorPunteroEnVivo:
@@ -48,7 +49,6 @@ class IntegradorPunteroEnVivo:
     con FiltroOneEuro2D cuando la postura es PUNTERO y el estado de visibilidad
     para la ventana transparente.
     """
-
     def __init__(
         self,
         resolucion_pantalla: Tuple[int, int] = (1920, 1080),
@@ -188,6 +188,7 @@ class IntegradorPunteroEnVivo:
         }
 
 
+
 def intentar_cargar_homografia(
     ruta_json: Path, resolucion_pantalla: Tuple[int, int]
 ) -> Optional[HomographyCalibrator]:
@@ -305,6 +306,9 @@ def ejecutar_integracion_en_vivo(
         espejo=espejo_activo,
         confirmaciones_entrada=2,
     )
+    seguidor_expositor = SeguimientoExpositorRF4(
+        tiempo_memoria_s=10.0
+    )
 
     cam_preferida = 0 if (cam_index is None and sys.platform == "win32") else cam_index
     captura = Modulo1Captura(indice_cam=cam_preferida, ancho=ancho_cam, alto=alto_cam, fps_objetivo=30)
@@ -316,7 +320,12 @@ def ejecutar_integracion_en_vivo(
     ruta_csv_final: Optional[Path] = None
 
     try:
-        extractor = ExtractorLandmarks(ruta_modelo=str(ruta_modelo), max_manos=1)
+        extractor = ExtractorLandmarks(
+            ruta_modelo=str(ruta_modelo),
+            max_manos=8
+        )
+        # Seguimiento RF4 del expositor autorizado.
+        seguidor_expositor = SeguimientoExpositorRF4()
         if not sin_overlay:
             puntero = PunteroVirtual(radio=16)
             if not puntero.iniciar():
@@ -384,7 +393,7 @@ def ejecutar_integracion_en_vivo(
         historial_filtrado: List[Tuple[int, int]] = []
         ultimo_frame_t = time.monotonic()
 
-        print("\nControles en vivo: [R] Grabar/Detener | [F] Filtro ON/OFF | [E] Fase quieta | [Q/Esc] Salir")
+        print("\nControles en vivo: [N] Recuperar RF4 (tras bloqueo) | [R] Grabar/Detener | [F] Filtro ON/OFF | [E] Fase quieta | [Q/Esc] Salir")
 
         while True:
             nuevo, paquete = captura.leer(ultimo_id)
@@ -395,8 +404,20 @@ def ejecutar_integracion_en_vivo(
                 ultimo_frame_t = ahora
                 t_proc_ini = time.perf_counter()
 
-                manos = extractor.procesar(paquete.frame_rgb, timestamp_ms=paquete.timestamp_ms)
-                mano = manos[0] if manos else None
+                # Detectar todas las manos de la escena.
+                manos = extractor.procesar(
+                    paquete.frame_rgb,
+                    timestamp_ms=paquete.timestamp_ms
+                )
+
+                # RF4 identifica exclusivamente al expositor autorizado.
+                resultado_rf4 = seguidor_expositor.actualizar(
+                    manos,
+                    timestamp=ahora
+                )
+
+                # El puntero solamente recibe la mano autorizada.
+                mano = resultado_rf4.mano_expositor
 
                 res = integrador.procesar_cuadro(
                     mano,
@@ -607,10 +628,43 @@ def ejecutar_integracion_en_vivo(
                         carpeta_salida, nombre_base, frames_grabados, filas_csv, dur_real
                     )
                 break
+            elif tecla in (ord("n"), ord("N")):
+                if seguidor_expositor.requiere_reinicio_manual:
+                    # Liberar el bloqueo y preparar una nueva identificación.
+                    seguidor_expositor.reiniciar()
+
+                    # Reiniciar el filtro y la confirmación del puntero.
+                    integrador.reiniciar()
+
+                    # Limpiar trayectorias anteriores.
+                    historial_crudo.clear()
+                    historial_filtrado.clear()
+
+                    # Mantener el puntero oculto hasta una nueva activación.
+                    if puntero is not None:
+                        puntero.ocultar()
+
+                    print("\n=== RF4 REINICIADO ===")
+                    print("Realiza el gesto para identificar al nuevo expositor.")
+
+                else:
+                    print("[RF4] Todavía no existe un bloqueo manual.")
             elif tecla == ord("f"):
                 usar_filtro = not usar_filtro
             elif tecla == ord("e"):
                 fase_quieta_manual = 0 if fase_quieta_manual else 1
+            elif tecla in (ord("n"), ord("N")):
+                # Reinicio manual del seguimiento del expositor.
+                seguidor_expositor.reiniciar()
+                integrador.reiniciar()
+
+                historial_crudo.clear()
+                historial_filtrado.clear()
+
+                if puntero is not None:
+                    puntero.ocultar()
+
+                print("[RF4] Reiniciado. Identifica nuevamente al expositor.")
             elif tecla == ord("r") and not modo_auto:
                 if not grabando:
                     grabando = True

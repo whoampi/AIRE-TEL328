@@ -170,3 +170,70 @@ def test_t321_generacion_tabla_resultados(tmp_path: Path):
     assert png_p.is_file()
     texto_md = md_p.read_text(encoding="utf-8")
     assert "Escenario 1" in texto_md and "Escenario 3" in texto_md
+
+def test_t321_bloqueo_manual_rf4_y_recuperacion():
+    """El expositor no puede ser reemplazado sin reinicio manual."""
+
+    rf4 = SeguimientoExpositorRF4(
+        radio_min_enganche_px=22,
+        frames_confirmacion_enganche=3,
+    )
+
+    t = 0.0
+
+    # 1. Identificar al expositor original.
+    expositor = crear_mano_mock(
+        500, 380,
+        postura="MANO_ABIERTA",
+        radio=48
+    )
+
+    for _ in range(3):
+        t += 1 / 30
+        resultado = rf4.actualizar(
+            [expositor], timestamp=t
+        )
+
+    assert resultado.estado_rf4 == "ACTIVO"
+    assert resultado.mano_expositor is expositor
+
+    # 2. El expositor desaparece durante más de 10 segundos.
+    t += 10.01
+
+    resultado = rf4.actualizar([], timestamp=t)
+
+    assert rf4.requiere_reinicio_manual is True
+    assert resultado.mano_expositor is None
+
+    # 3. Otra persona intenta tomar el control.
+    # Tiene incluso el mismo tamaño y posición del expositor.
+    intruso = crear_mano_mock(
+        500, 380,
+        postura="MANO_ABIERTA",
+        radio=48
+    )
+
+    for _ in range(10):
+        t += 1 / 30
+
+        resultado = rf4.actualizar(
+            [intruso], timestamp=t
+        )
+
+        assert resultado.estado_rf4 == "BLOQUEO_MANUAL"
+        assert resultado.mano_expositor is None
+        assert intruso in resultado.manos_descartadas
+
+    # 4. Recuperación exclusivamente manual.
+    rf4.reiniciar()
+
+    assert rf4.requiere_reinicio_manual is False
+
+    for _ in range(3):
+        t += 1 / 30
+        resultado = rf4.actualizar(
+            [intruso], timestamp=t
+        )
+
+    assert resultado.estado_rf4 == "ACTIVO"
+    assert resultado.mano_expositor is intruso

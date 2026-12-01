@@ -120,9 +120,13 @@ class Modulo1Captura:
                 continue
 
             print(f"[M1-CAP] Probando interfaz de captura en índice {idx}...")
-            # En Linux, usar backend V4L2 nativo para mejor rendimiento y menor latencia
-            cap = cv2.VideoCapture(idx, cv2.CAP_V4L2)
+            # Windows: DirectShow evita bloqueos del backend automático (MSMF).
+            # Linux conserva V4L2. En otros sistemas se usa el backend automático.
+            backend = (cv2.CAP_DSHOW if sys.platform == 'win32' else
+                       cv2.CAP_V4L2 if sys.platform.startswith('linux') else cv2.CAP_ANY)
+            cap = cv2.VideoCapture(idx, backend)
             if not cap.isOpened():
+                cap.release()
                 cap = cv2.VideoCapture(idx)
 
             if cap.isOpened():

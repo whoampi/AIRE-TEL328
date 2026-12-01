@@ -47,7 +47,7 @@ class SeguimientoExpositorRF4:
         distancia_max_seguimiento_px: float = 260.0,
         distancia_max_reenganche_px: float = 340.0,
         razon_escala_min: float = 0.50,
-        tiempo_memoria_s: float = 3.5,
+        tiempo_memoria_s: float = 10.0,
     ):
         self.radio_min_enganche = radio_min_enganche_px
         self.frames_confirmacion = max(1, frames_confirmacion_enganche)
@@ -57,6 +57,8 @@ class SeguimientoExpositorRF4:
         self.tiempo_memoria = tiempo_memoria_s
 
         self.anclado: bool = False
+        # Bloqueo de seguridad: exige reinicio manual tras perder al expositor.
+        self.requiere_reinicio_manual: bool = False
         self.ultimo_centro: Optional[Tuple[float, float]] = None
         self.zona_expositor: Optional[Tuple[float, float]] = None
         self.radio_ref: float = 0.0
@@ -95,6 +97,7 @@ class SeguimientoExpositorRF4:
         self.ultimo_visto_t = -100.0
         self._cand_centro = None
         self._cand_racha = 0
+        self.requiere_reinicio_manual = False
 
     def actualizar(
         self, manos: List[object], timestamp: Optional[float] = None
@@ -105,12 +108,35 @@ class SeguimientoExpositorRF4:
         if n_manos > self.max_manos_simultaneas:
             self.max_manos_simultaneas = n_manos
 
-        # Verificar expiración de la memoria del expositor tras ausencia prolongada
-        if self.anclado and (ahora - self.ultimo_visto_t) > self.tiempo_memoria:
-            self.anclado = False
-            self.ultimo_centro = None
-            self.zona_expositor = None
-            self.radio_ref = 0.0
+        # BLOQUEO PERMANENTE DE IDENTIDAD RF4
+        # Después de 10 segundos sin reconocer al expositor,
+        # se exige reinicio manual. Nunca se libera el anclaje
+        # para permitir que otra persona tome el control.
+
+        if (
+            self.anclado
+            and not self.requiere_reinicio_manual
+            and (ahora - self.ultimo_visto_t) > self.tiempo_memoria
+        ):
+            self.requiere_reinicio_manual = True
+
+            # Cancelar cualquier candidato pendiente.
+            self._cand_centro = None
+            self._cand_racha = 0
+
+        # Mientras exista el bloqueo manual, todas las manos
+        # de la escena se descartan sin excepción.
+        if self.requiere_reinicio_manual:
+            if n_manos > 0:
+                self.cuadros_con_distractores += 1
+                self.detecciones_distractores_descartadas += n_manos
+
+            return ResultadoRF4(
+                estado_rf4="BLOQUEO_MANUAL",
+                mano_expositor=None,
+                manos_descartadas=list(manos),
+                total_manos_escena=n_manos,
+            )
 
         if not manos:
             self._cand_racha = 0

@@ -29,11 +29,15 @@ from keyboard_emulator import KeyboardEmulator
 from reconocimiento_posturas import reconocer_postura
 from deteccion_barrido import DetectorBarrido, detectar_barrido
 from maquina_estados import MaquinaEstados, Evento
-
+from seguimiento_expositor_rf4 import SeguimientoExpositorRF4
 
 def main():
     captura = Modulo1Captura(fps_objetivo=30)
-    extractor = ExtractorLandmarks()
+    # Detectar varias manos para poder descartar distractores.
+    extractor = ExtractorLandmarks(max_manos=8)
+
+    # Seguimiento RF4 del expositor.
+    seguidor_expositor = SeguimientoExpositorRF4()
     # cooldown_s mas largo que el default (0.8s): evita que el gesto de
     # devolver la mano despues de un barrido se lea como otro barrido.
     detector_barrido = DetectorBarrido(cooldown_s=1.5)
@@ -64,20 +68,50 @@ def main():
 
             ultimo_id = paquete.id_cuadro
 
-            manos = extractor.procesar(paquete.frame_rgb)
+            ahora = time.monotonic()
+
+            # Detectar todas las manos visibles.
+            manos = extractor.procesar(
+                paquete.frame_rgb,
+                timestamp_ms=paquete.timestamp_ms
+            )
+
             imagen = paquete.frame_bgr.copy()
             extractor.dibujar(imagen, manos)
 
-            # Primera integracion: trabajar con una sola mano.
-            mano = manos[0] if manos else None
-            postura = reconocer_postura(mano)
+            # RF4 determina que mano puede controlar la presentacion.
+            resultado_rf4 = seguidor_expositor.actualizar(
+                manos,
+                timestamp=ahora
+            )
 
-            # El barrido tiene prioridad: si se confirma un gesto dinamico,
-            # se usa ese evento en vez de la postura estatica del cuadro.
-            barrido = detectar_barrido(mano, detector_barrido, postura=postura)
-            evento = Evento(barrido) if barrido is not None else Evento(postura)
+            mano = resultado_rf4.mano_expositor
 
-            accion = maquina.procesar_evento(evento)
+            # Si no hay una mano autorizada, suspender los comandos.
+            if mano is None:
+                postura = "REPOSO"
+                detector_barrido.reiniciar()
+                maquina.procesar_evento(Evento.REPOSO)
+                accion = None
+
+            else:
+                # Procesar solamente la mano seleccionada por RF4.
+                postura = reconocer_postura(mano)
+
+                barrido = detectar_barrido(
+                    mano,
+                    detector_barrido,
+                    postura=postura,
+                    timestamp=ahora
+                )
+
+                evento = (
+                    Evento(barrido)
+                    if barrido is not None
+                    else Evento(postura)
+                )
+
+                accion = maquina.procesar_evento(evento)
 
             if accion:
                 emulador.ejecutar(accion)
@@ -89,11 +123,34 @@ def main():
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 0), 2)
             cv2.putText(imagen, f"Ultima accion: {ultima_accion}", (20, 160),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 200, 255), 2)
-
+            cv2.putText(imagen, f"RF4: {resultado_rf4.estado_rf4}", (20, 200),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 200, 255), 2)
+            cv2.putText(imagen, f"Manos: {resultado_rf4.total_manos_escena} | " f"Descartadas: {len(resultado_rf4.manos_descartadas)}", (20, 235),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 200, 255), 2)
             cv2.imshow(NOMBRE_VENTANA, imagen)
 
-            if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+            tecla = cv2.waitKey(1) & 0xFF
+
+            # R: reinicio manual de la identidad del expositor.
+            if tecla in (ord("r"), ord("R")):
+
+                seguidor_expositor.reiniciar()
+
+                # Crear detectores y máquina de estados limpios.
+                detector_barrido = DetectorBarrido(cooldown_s=1.5)
+
+                maquina = MaquinaEstados()
+                maquina.cooldown = 1.5
+
+                ultima_accion = "-"
+
+                print("\n=== RF4 REINICIADO ===")
+                print("Realiza el gesto para identificar al nuevo expositor.")
+
+            # Q o ESC: cerrar programa.
+            elif tecla in (ord("q"), 27):
                 break
+
 
     finally:
         captura.detener()
