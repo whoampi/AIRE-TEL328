@@ -10,7 +10,7 @@ import numpy as np
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "src" / "calibracion"))
 
-from calibrar_aruco import calibrar_desde_imagen, detectar_esquinas_aruco
+from calibrar_aruco import calibrar_desde_imagen, completar_esquinas_parciales, detectar_esquinas_aruco
 
 
 def _crear_imagen_con_arucos(ids=(0, 1, 2, 3), ancho=1280, alto=720, tam_marker=100):
@@ -55,6 +55,14 @@ class TestCalibrarAruco(unittest.TestCase):
         self.assertIsNone(puntos)
         self.assertEqual(set(detectados.keys()), {0, 1, 3})
         self.assertIsNone(calibrar_desde_imagen(img))
+
+        parcial = completar_esquinas_parciales(detectados)
+        self.assertIsNotNone(parcial)
+        pts_est, idx_est = parcial
+        self.assertEqual(idx_est, 2)
+        # Esquina Inf. Der estimada debe estar cerca de (1280 - 40, 720 - 40) = (1240, 680)
+        self.assertAlmostEqual(pts_est[2][0], 1240.0, delta=3.0)
+        self.assertAlmostEqual(pts_est[2][1], 680.0, delta=3.0)
 
 
 if __name__ == "__main__":

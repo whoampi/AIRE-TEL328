@@ -43,9 +43,26 @@ def cargar_calibracion(ruta):
 class PunteroCalibrado:
     """Integración sin cámara ni GUI: entrada en píxeles de la cámara original."""
 
-    def __init__(self, calibracion):
+    def __init__(self, calibracion, pegar_bordes=False):
+        """pegar_bordes=True: fuera de la zona calibrada el puntero queda en el borde
+        de la pantalla (como el mouse) en vez de ocultarse."""
         self.calibracion = calibracion
+        self.pegar_bordes = pegar_bordes
         self.estabilizador = EstabilizadorPuntero()
+
+    def _proyectar_al_borde(self, punto):
+        """Proyecta un punto fuera del polígono y lo recorta a la pantalla.
+        Descarta puntos al otro lado de la línea de fuga de la homografía,
+        donde la transformación se invierte."""
+        calib = self.calibracion
+        H = np.asarray(calib.homography_matrix, dtype=float)
+        centro = np.mean(np.asarray(calib.camera_points, dtype=float), axis=0)
+        w_centro = H[2] @ np.array([centro[0], centro[1], 1.0])
+        v = H @ np.array([punto[0], punto[1], 1.0])
+        if v[2] * w_centro <= 0 or abs(v[2]) < 1e-9 * abs(w_centro):
+            return None
+        return (min(calib.target_width - 1.0, max(0.0, v[0] / v[2])),
+                min(calib.target_height - 1.0, max(0.0, v[1] / v[2])))
 
     def actualizar(self, punto, tam_camara, timestamp, activo=True, identidad=None):
         calib = self.calibracion
@@ -56,6 +73,8 @@ class PunteroCalibrado:
         if activo and punto is not None and all(math.isfinite(v) for v in punto):
             if calib.is_inside_projection(*punto):
                 proyectado = calib.transform_point(*punto)
+            elif self.pegar_bordes:
+                proyectado = self._proyectar_al_borde(punto)
         estable = self.estabilizador.actualizar(
             proyectado, timestamp, activo=activo, identidad=identidad)
         if estable is None:

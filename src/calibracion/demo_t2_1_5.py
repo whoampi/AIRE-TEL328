@@ -32,7 +32,7 @@ os.environ.pop("QT_QPA_PLATFORM_PLUGIN_PATH", None)
 CARPETA = Path(__file__).resolve().parent
 sys.path.insert(0, str(CARPETA))
 
-from calibrar_aruco import detectar_esquinas_aruco
+from calibrar_aruco import completar_esquinas_parciales, detectar_esquinas_aruco
 from homography import HomographyCalibrator
 
 NOMBRES = ["Sup. Izq", "Sup. Der", "Inf. Der", "Inf. Izq"]
@@ -242,16 +242,28 @@ class VentanaDemoT215(QMainWindow):
                 f"ArUco detectados (4/4): IDs {sorted(detectados.keys())}. "
                 "Homografía calculada — puedes arrastrar las esquinas para ajustar."
             )
-        else:
-            h, w = img.shape[:2]
-            mx, my = w * 0.2, h * 0.15
-            manual = [(mx, my), (w - mx, my), (w - mx, h - my), (mx, h - my)]
-            self.lienzo.establecer_puntos(manual)
+            return
+
+        parcial = completar_esquinas_parciales(detectados)
+        if parcial is not None:
+            puntos_est, idx_est = parcial
+            self.lienzo.establecer_puntos(puntos_est)
             self._actualizar_homografia(self.lienzo.puntos)
             self.estado.setText(
-                f"No se detectaron los 4 ArUco ({len(detectados)}/4). "
-                "Respaldo manual T2.1.2 activado: arrastra las 4 esquinas."
+                f"Detectados 3/4 ArUco ({sorted(detectados.keys())}). "
+                f"Se estimó '{NOMBRES[idx_est]}': ajústala con el mouse si hace falta."
             )
+            return
+
+        h, w = img.shape[:2]
+        mx, my = w * 0.2, h * 0.15
+        manual = [(mx, my), (w - mx, my), (w - mx, h - my), (mx, h - my)]
+        self.lienzo.establecer_puntos(manual)
+        self._actualizar_homografia(self.lienzo.puntos)
+        self.estado.setText(
+            f"No se detectaron los 4 ArUco ({len(detectados)}/4). "
+            "Respaldo manual T2.1.2 activado: arrastra las 4 esquinas."
+        )
 
     def _actualizar_homografia(self, puntos) -> None:
         if self.lienzo.imagen_bgr is None:

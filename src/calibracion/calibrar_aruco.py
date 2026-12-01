@@ -49,15 +49,27 @@ def detectar_esquinas_aruco(
         raise ValueError(f"Diccionario ArUco no soportado: {diccionario_nombre}")
 
     diccionario = cv2.aruco.getPredefinedDictionary(DICCIONARIOS_ARUCO[diccionario_nombre])
-    detector = cv2.aruco.ArucoDetector(diccionario, cv2.aruco.DetectorParameters())
-
     gris = cv2.cvtColor(imagen, cv2.COLOR_BGR2GRAY) if imagen.ndim == 3 else imagen
-    esquinas, ids, _ = detector.detectMarkers(gris)
+
+    # Primer intento con parámetros estándar; si faltan marcadores (ej. bajo contraste o
+    # reflejos de proyector), segundo intento con parámetros tolerantes.
+    params_tolerantes = cv2.aruco.DetectorParameters()
+    params_tolerantes.adaptiveThreshWinSizeMin = 5
+    params_tolerantes.adaptiveThreshWinSizeMax = 45
+    params_tolerantes.adaptiveThreshWinSizeStep = 5
+    params_tolerantes.polygonalApproxAccuracyRate = 0.08
+    params_tolerantes.perspectiveRemoveIgnoredMarginPerCell = 0.2
+    params_tolerantes.errorCorrectionRate = 0.8
 
     detectados: Dict[int, np.ndarray] = {}
-    if ids is not None:
-        for marker_corners, marker_id in zip(esquinas, ids.flatten()):
-            detectados[int(marker_id)] = marker_corners[0]  # shape (4, 2)
+    for params in (cv2.aruco.DetectorParameters(), params_tolerantes):
+        detector = cv2.aruco.ArucoDetector(diccionario, params)
+        esquinas, ids, _ = detector.detectMarkers(gris)
+        if ids is not None:
+            for marker_corners, marker_id in zip(esquinas, ids.flatten()):
+                detectados.setdefault(int(marker_id), marker_corners[0])
+        if all(mid in detectados for mid in ids_esquinas):
+            break
 
     if not all(mid in detectados for mid in ids_esquinas):
         return None, detectados
@@ -71,6 +83,37 @@ def detectar_esquinas_aruco(
         puntos.append((float(pt[0]), float(pt[1])))
 
     return puntos, detectados
+
+
+def completar_esquinas_parciales(
+    detectados: Dict[int, np.ndarray],
+    ids_esquinas: Tuple[int, int, int, int] = IDS_POR_DEFECTO,
+) -> Optional[Tuple[List[Tuple[float, float]], int]]:
+    """
+    Si se detectaron exactamente 3 de los 4 marcadores, conserva las 3 esquinas
+    exactas y estima la esquina faltante por paralelogramo (p_adj1 + p_adj2 - p_opuesta)
+    para pre-ubicar el respaldo manual T2.1.2.
+
+    Retorna (puntos, indice_estimado) o None si faltan más de 1 marcador.
+    """
+    presentes = [i for i, mid in enumerate(ids_esquinas) if mid in detectados]
+    if len(presentes) != 3:
+        return None
+
+    faltante = next(i for i in range(4) if i not in presentes)
+    pts: List[Optional[Tuple[float, float]]] = [None] * 4
+    for i in presentes:
+        pt = detectados[ids_esquinas[i]][i]
+        pts[i] = (float(pt[0]), float(pt[1]))
+
+    adj1 = pts[(faltante - 1) % 4]
+    adj2 = pts[(faltante + 1) % 4]
+    opuesto = pts[(faltante + 2) % 4]
+    pts[faltante] = (
+        adj1[0] + adj2[0] - opuesto[0],
+        adj1[1] + adj2[1] - opuesto[1],
+    )
+    return [p for p in pts if p is not None], faltante
 
 
 def calibrar_desde_imagen(

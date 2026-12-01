@@ -29,8 +29,10 @@ class SalidaAire:
 class ControlAire:
     """Une módulos del equipo. No abre cámara, ventanas ni envía teclas."""
 
-    def __init__(self, calibracion):
-        self.puntero = PunteroCalibrado(calibracion)
+    def __init__(self, calibracion, pegar_bordes=True):
+        # pegar_bordes: fuera de la zona calibrada el puntero queda en el borde de la
+        # presentación en vez de desaparecer.
+        self.puntero = PunteroCalibrado(calibracion, pegar_bordes=pegar_bordes)
         self.reiniciar()
 
     def reiniciar(self):
@@ -114,6 +116,8 @@ def main():
     parser.add_argument('--sin-ventana', action='store_true', help='Diagnóstico sin vista previa')
     parser.add_argument('--max-cuadros', type=int, default=0, help='Límite de diagnóstico (0: hasta finalizar)')
     parser.add_argument('--mosaico', action='store_true')
+    parser.add_argument('--ocultar-fuera', action='store_true',
+                        help='Ocultar el puntero fuera de la zona calibrada (por defecto queda en el borde)')
     args = parser.parse_args()
     if args.max_cuadros < 0:
         parser.error('--max-cuadros no puede ser negativo.')
@@ -132,7 +136,7 @@ def main():
     captura = video = personas_det = manos_det = overlay = None
     teclado = None
     ventana = 'AIRE - Programa integrado T3.3.1 | R: reiniciar | Q: salir'
-    control = ControlAire(calib)
+    control = ControlAire(calib, pegar_bordes=not args.ocultar_fuera)
     seguidor = SeguidorExpositor()
     ultimo_id, n = -1, 0
     ultimo_frame = time.monotonic()
