@@ -99,8 +99,13 @@ Todos los comandos se ejecutan desde la raíz del repositorio con el entorno act
 2. Fija la cámara: si se mueve después de calibrar, hay que calibrar de nuevo.
 3. Asegura buena iluminación sobre el expositor. Con poca luz la detección de la mano
    pierde estabilidad.
-4. Conecta el proyector como **pantalla principal** (AIRE usa la resolución de la
-   pantalla principal para el puntero).
+4. Conecta el proyector como **pantalla principal**: AIRE dibuja el puntero en la
+   pantalla principal y usa su resolución. Funciona en modo **espejo** o en modo
+   **unir**; en modo unir, en Configuración → Pantallas elige el proyector como
+   pantalla principal (`xrandr | grep primary` debe mostrar el proyector).
+5. Si hay más de una cámara (por ejemplo, la integrada y una USB), busca su índice con
+   `v4l2-ctl --list-devices` o probando `--cam 0`, `--cam 1`, `--cam 2`. Usa **siempre
+   la misma cámara** para calibrar y para usar AIRE.
 
 ### 2.2 Prueba sin controlar el escritorio (recomendada la primera vez)
 
@@ -121,11 +126,43 @@ python src/aire.py --cam 0 --calibrar
 1. Se abre la ventana de calibración con la imagen de la cámara.
 2. Haz **clic izquierdo** en las 4 esquinas de la proyección (en cualquier orden; el
    programa las ordena solo). `Z` deshace la última y `R` borra todas.
-3. Presiona **S** para guardar (`src/calibracion/calibracion.json`) y **Q** para cerrar.
+3. Presiona **S** para guardar (`src/calibracion/calibracion.json`). Espera el mensaje
+   `[CALIB] Calibración guardada` en la terminal y recién ahí presiona **Q**. Si cierras
+   con Q sin guardar, AIRE sigue usando la calibración anterior.
 4. AIRE arranca automáticamente con la calibración nueva.
 
-Alternativa automática con marcadores ArUco (T2.1.4 / T2.1.5): ver
-[`src/calibracion/README.md`](../src/calibracion/README.md).
+**Si la cámara no ve la pantalla** (por ejemplo, presentando desde el notebook con la
+cámara mirando al expositor), marca en lugar de la proyección un rectángulo al lado del
+cuerpo, a la altura del pecho: es la zona donde se moverá la mano y funciona como un
+touchpad en el aire. Hazlo de un tercio del ancho de la imagen, más o menos; si es muy
+chico, el puntero tiembla más. Con la cámara de frente, el movimiento horizontal del
+puntero queda invertido respecto del expositor (la imagen no está en espejo).
+
+#### Calibración automática con marcadores ArUco (T2.1.4 / T2.1.5)
+
+Con la cámara viendo la proyección, el calibrador detecta 4 marcadores y guarda el mismo
+`calibracion.json` sin clics:
+
+```bash
+# Terminal 1: queda esperando los marcadores (ancho y alto de la pantalla principal)
+python src/calibracion/calibrar_aruco.py --camara 2 --ancho 1024 --alto 768
+# Terminal 2: muestra los marcadores a pantalla completa en la pantalla principal
+python src/calibracion/proyectar_aruco.py
+```
+
+`--ancho` y `--alto` deben ser los que AIRE detecta para la pantalla principal:
+`python -c "import sys;sys.path.insert(0,'src/acciones');from puntero_virtual import detectar_resolucion_pantalla as d;print(*d())"`.
+Cuando la terminal 1 diga `Calibración ArUco exitosa`, cierra los marcadores con Esc.
+Si no detecta los 4 marcadores, presiona `m` para pasar a la calibración manual.
+
+En Linux con Wayland, `proyectar_aruco.py` puede cerrarse con el error
+`Could not load the Qt platform plugin "xcb"`. En ese caso, guarda la misma imagen como
+PNG y ábrela a pantalla completa (F11) en la pantalla principal:
+
+```bash
+python -c "import sys,cv2;sys.path.insert(0,'src/calibracion');from proyectar_aruco import crear_pantalla;cv2.imwrite('aruco.png',crear_pantalla(1024,768,160,25))"
+loupe aruco.png
+```
 
 ### 2.4 Usar AIRE en una presentación
 
@@ -135,14 +172,18 @@ Alternativa automática con marcadores ArUco (T2.1.4 / T2.1.5): ver
    tiene el foco, no a la terminal.
 4. Haz los gestos de la tabla siguiente.
 
+En modo **unir**, LibreOffice Impress muestra la presentación en el proyector y la
+consola del presentador en el notebook: haz clic en la consola para que reciba las
+flechas. Deja la ventana de AIRE en el notebook (Super+Shift+← la mueve de pantalla).
+
 ### 2.5 Gestos
 
 | Paso | Gesto | Qué hace el sistema |
 |---|---|---|
 | 1 | **Palma abierta sobre la cabeza durante 5 s** | Te identifica como expositor (estado `SIGUIENDO`). Desde ese momento solo responde a tus manos |
-| 2 | **Solo el índice extendido** | Postura `PUNTERO`: aparece el láser rojo sobre la proyección y sigue tu dedo |
+| 2 | **Solo el índice extendido** | Postura `PUNTERO`: aparece el láser rojo sobre la proyección y sigue tu dedo. Si el dedo sale de la zona calibrada, el puntero queda en el borde de la pantalla |
 | 3 | **Mano abierta quieta un momento** | Postura `MANO_ABIERTA`: activa el modo `NAVEGACION` |
-| 4 | **Barrido lateral** con la mano abierta | Hacia un lado avanza (→) y hacia el otro retrocede (←) |
+| 4 | **Barrido lateral** con la mano abierta | Hacia la derecha **de la imagen** avanza (→) y hacia la izquierda retrocede (←). Con la cámara de frente al expositor, eso es un barrido hacia **su izquierda** para avanzar |
 | — | Mano en reposo o fuera de cuadro | Oculta el puntero y no hace nada |
 
 - Entre dos barridos espera **al menos 1,5 s** y vuelve a mostrar la mano abierta quieta.
@@ -169,6 +210,7 @@ Alternativa automática con marcadores ArUco (T2.1.4 / T2.1.5): ver
 | `--sin-ventana` | Sin vista previa (solo con `--prueba` o `--video`) |
 | `--max-cuadros N` | Detiene después de N cuadros |
 | `--mosaico` | Busca personas pequeñas o lejanas en mosaico mientras no hay expositor identificado (más lento) |
+| `--ocultar-fuera` | Oculta el puntero cuando el dedo sale de la zona calibrada (por defecto queda en el borde) |
 
 ---
 
@@ -178,7 +220,10 @@ Alternativa automática con marcadores ArUco (T2.1.4 / T2.1.5): ver
 |---|---|---|
 | `No se pudo iniciar la cámara` | Índice equivocado o la cámara la usa otro programa | Probar `--cam 1`; cerrar otras apps de video |
 | `La resolución de entrada difiere del JSON` / `distinta resolución` | La cámara entrega otra resolución que la calibrada | Ejecutar con `--calibrar` |
-| `La pantalla principal no coincide con el JSON` | Cambió la pantalla o el proyector | Ejecutar con `--calibrar` |
+| `La pantalla principal no coincide con el JSON` | Cambió la pantalla o el proyector, o la calibración no se guardó | Ejecutar con `--calibrar` y guardar con **S** antes de cerrar |
+| El puntero aparece en el notebook y no en el proyector | El proyector no es la pantalla principal | Configuración → Pantallas → pantalla principal: el proyector |
+| El círculo rojo se ve en la ventana de AIRE pero no en el proyector | Ese círculo es solo una referencia; el puntero real puede estar tapado por la presentación | Dar el foco a la consola del presentador (modo unir) o usar la presentación en ventana |
+| `proyectar_aruco.py` termina con `Could not load the Qt platform plugin "xcb"` | Choque entre el Qt de OpenCV y el de PyQt5 | Abrir los marcadores como PNG (sección 2.3) |
 | Error al abrir `pose_landmarker_full.task` o `hand_landmarker.task` | Falta un modelo | Paso 1.3 |
 | El barrido se reconoce pero las diapositivas no cambian | La presentación no tiene el foco, o falta el permiso de `uinput` | Alt+Tab a la presentación; paso 1.4. Si la terminal muestra `AVISO: no se pudo usar UInput`, revisar el grupo |
 | No aparece el puntero transparente | Falta `libxcb-xinerama0` o problema con Wayland | Instalarla (paso 1.4); si persiste, entrar con la sesión "Ubuntu en Xorg" |
@@ -197,3 +242,9 @@ Alternativa automática con marcadores ArUco (T2.1.4 / T2.1.5): ver
 - La calibración vale para una posición de cámara y una resolución; si cambian, hay que
   recalibrar.
 - El puntero trabaja sobre la pantalla principal.
+- El puntero no sigue la dirección en que apunta el brazo: lleva a la pantalla la posición
+  de la punta del índice tal como la ve la cámara. Se usa como un mouse: se mira el punto
+  rojo y se corrige con la mano.
+- El temblor medido con la mano quieta es de unos 5 px (σ, con filtro One Euro) y el
+  procesamiento toma unos 34 ms por cuadro (T2.2.2,
+  `src/calibracion/evidencia/T2_2_2/README.md`).
