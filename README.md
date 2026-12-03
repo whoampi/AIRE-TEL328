@@ -11,11 +11,11 @@ Benjamín Abde, Fernanda Manríquez, Alonso Toro, Juan Pablo Prieto, Paulo Varga
 
 https://1drv.ms/x/c/a8e7db61aaf97441/IQD1UBp_re1bR4c6AYehQb2hASoYoHRqZ1HH3LsWm26UQuU?e=ogDtgM
 
-## Demo Vídeo
-https://1drv.ms/v/c/a8e7db61aaf97441/IQBN7J1XVYT7R7xj2V7SZ3tvAdzgFEH7mNbVABp8VK9Fq0I?e=NN55fD
-
 Este es el link que compartimos para revisar el avance: responsables, fechas,
 % de logro y los enlaces a la evidencia de cada tarea.
+
+## Demo Vídeo
+https://1drv.ms/v/c/a8e7db61aaf97441/IQBN7J1XVYT7R7xj2V7SZ3tvAdzgFEH7mNbVABp8VK9Fq0I?e=NN55fD
 
 ## Cómo funciona
 
